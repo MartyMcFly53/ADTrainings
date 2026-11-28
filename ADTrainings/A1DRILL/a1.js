@@ -19,7 +19,7 @@ ws.onclose = () => {
     console.log("Vision getrennt");
     const badge = document.getElementById("boardStatusBadge");
     if (badge) {
-        badge.textContent = "🔴 Board getrennt";
+        badge.textContent = "Board getrennt";
         badge.className = "status-takeout";
     }
 };
@@ -97,15 +97,15 @@ function updateBoardStatusUI(status, isWaitingTakeout) {
     if (!badge) return;
 
     if (isWaitingTakeout || status === "takeout") {
-        badge.textContent = "🎯 Bitte Pfeile ziehen";
+        badge.textContent = "Bitte Pfeile ziehen";
         badge.className = "status-takeout";
     } 
     else if (["throw", "throwDetected", "waitingForThrow", "ready", "idle"].includes(status)) {
-        badge.textContent = "🟢 Board: Bereit";
+        badge.textContent = "Board: Bereit";
         badge.className = "status-ready";
     } 
     else {
-        badge.textContent = `🟢 Board: Verbunden`;
+        badge.textContent = `Board: Verbunden`;
         badge.className = "status-ready";
     }
 }
@@ -324,9 +324,9 @@ function saveA1GameAndGetRank() {
     const resultText = document.getElementById("modalResultText");
     if (resultText) {
         if (rank <= 10) {
-            resultText.innerHTML = `🔥 <span style="color:#00ffa2; font-weight:bold;">Neuer Highscore!</span><br>Du bist auf <span style="color:#00e5ff;">Platz ${rank}</span> (${gameState.totalDarts} Darts, ${hitRate}% Treffer).`;
+            resultText.innerHTML = `<span style="color:#38d27c; font-weight:bold;">Neuer Highscore!</span><br>Du bist auf <span style="color:#ffb531;">Platz ${rank}</span> (${gameState.totalDarts} Darts, ${hitRate}% Treffer).`;
         } else {
-            resultText.innerHTML = `Starke Leistung!<br>Du landest auf <span style="color:#00e5ff;">Platz ${rank}</span> in der Gesamttabelle (${gameState.totalDarts} Darts, ${hitRate}% Treffer).`;
+            resultText.innerHTML = `Starke Leistung!<br>Du landest auf <span style="color:#ffb531;">Platz ${rank}</span> in der Gesamttabelle (${gameState.totalDarts} Darts, ${hitRate}% Treffer).`;
         }
     }
 
@@ -338,7 +338,7 @@ function saveA1GameAndGetRank() {
             const row = document.createElement("div");
             row.style.cssText = "display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 14px;";
             if (entry.id === gameData.id) {
-                row.style.color = "#00e5ff";
+                row.style.color = "#ffb531";
                 row.style.fontWeight = "bold";
             }
             row.innerHTML = `<span>#${idx + 1} - ${entry.date}</span> <span><b>${entry.totalDarts}</b> Darts (${entry.hitRate}%)</span>`;
@@ -419,8 +419,8 @@ function renderProgressCard() {
 
         row.innerHTML = `
             <span style="font-weight: bold; font-size: 18px;">${target === "BULL" ? "B" : target}</span>
-            <div class="progress-track" style="height: 16px; background: #1f2738; border-radius: 999px; overflow: hidden;">
-                <div style="height: 100%; width: ${percent}%; background: linear-gradient(90deg, #00e5ff, #00ffa2); transition: .25s;"></div>
+            <div class="progress-track" style="height: 16px; background: #1d2027; border-radius: 999px; overflow: hidden;">
+                <div style="height: 100%; width: ${percent}%; background: linear-gradient(90deg, #ffb531, #38d27c); transition: .25s;"></div>
             </div>
             <span style="text-align: right; font-weight: bold;">${rounds}/5</span>
         `;
@@ -463,7 +463,7 @@ function renderStatistics() {
 
     const totalDartsElem = document.getElementById("totalDarts");
     if (totalDartsElem) {
-        totalDartsElem.innerHTML = `${gameState.totalDarts} <span style="font-size:20px; color:#8ca1b3; display:block;">(${roundsCount} Aufn.)</span>`;
+        totalDartsElem.innerHTML = `${gameState.totalDarts} <span style="font-size:20px; color:#8d8f98; display:block;">(${roundsCount} Aufn.)</span>`;
     }
 }
 
@@ -546,14 +546,14 @@ function setupUndoButton() {
         if (header) {
             undoBtn = document.createElement("button");
             undoBtn.id = "undoBtn";
-            undoBtn.textContent = "⌫ Letzten Wurf zurücknehmen";
+            undoBtn.textContent = "Letzten Wurf zurücknehmen";
             undoBtn.style.cssText = `
                 margin-top: 15px;
                 padding: 8px 16px;
                 font-size: 14px;
-                background: #1f2738;
-                color: #00e5ff;
-                border: 1px solid #00e5ff;
+                background: #1d2027;
+                color: #ffb531;
+                border: 1px solid #ffb531;
                 border-radius: 8px;
                 cursor: pointer;
             `;

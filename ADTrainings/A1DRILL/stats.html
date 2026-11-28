@@ -2,134 +2,75 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>A1 Drill - Statistik & Highscores</title>
-    <style>
-        body {
-            background-color: #0b0f17;
-            color: #fff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            margin: 0;
-            padding: 20px;
-        }
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-        }
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 30px;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-            padding-bottom: 15px;
-        }
-        h1 {
-            color: #00e5ff;
-            margin: 0;
-            font-size: 24px;
-        }
-        .btn {
-            background: #1f2738;
-            color: #00e5ff;
-            border: 1px solid #00e5ff;
-            padding: 8px 16px;
-            border-radius: 8px;
-            cursor: pointer;
-            text-decoration: none;
-            font-weight: bold;
-        }
-        .btn:hover {
-            background: #00e5ff;
-            color: #000;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: #161c27;
-            border-radius: 12px;
-            overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-        }
-        th, td {
-            padding: 14px 16px;
-            text-align: left;
-        }
-        th {
-            background: #1f2738;
-            color: #8ca1b3;
-            font-size: 14px;
-            text-transform: uppercase;
-        }
-        tr:not(:last-child) td {
-            border-bottom: 1px solid rgba(255,255,255,0.05);
-        }
-        tr:hover {
-            background: rgba(0,229,255,0.03);
-        }
-        .rank-1 { color: #ffd700; font-weight: bold; }
-        .rank-2 { color: #c0c0c0; font-weight: bold; }
-        .rank-3 { color: #cd7f32; font-weight: bold; }
-        .empty-state {
-            text-align: center;
-            padding: 40px;
-            color: #8ca1b3;
-        }
-    </style>
+    <link rel="stylesheet" href="a1.css">
+    <link rel="stylesheet" href="a1-fx.css">
 </head>
 <body>
-
-<div class="container">
+<div class="stats-wrap">
     <header>
-        <h1>🏆 A1 Drill - Bestenliste & Historie</h1>
-        <a href="a1.html" class="btn">Zum Training</a>
+        <h1 style="font-size:46px; letter-spacing:6px;">A1 DRILL STATISTIK</h1>
+        <p class="subtitle">Bestenliste, Historie und Wurf-Heatmap</p>
+        <div class="status-control-container">
+            <button id="statsLinkBtn" onclick="window.location.href='a1.html'">Zum Training</button>
+            <button id="resetBoardBtn" onclick="clearStats()">Statistik löschen</button>
+        </div>
     </header>
 
-    <table id="statsTable">
-        <thead>
-            <tr>
-                <th style="width: 80px;">Rang</th>
-                <th>Datum & Uhrzeit</th>
-                <th>Wenigste Darts</th>
-                <th>Trefferquote</th>
-            </tr>
-        </thead>
-        <tbody id="statsTableBody">
-            <!-- Dynamisch gefüllt -->
-        </tbody>
-    </table>
+    <div class="kpi-grid">
+        <div class="kpi"><small>SPIELE</small><b id="kGames">0</b></div>
+        <div class="kpi"><small>BESTWERT (DARTS)</small><b id="kBest" style="color:var(--green)">-</b></div>
+        <div class="kpi"><small>Ø DARTS</small><b id="kAvg">-</b></div>
+        <div class="kpi"><small>Ø TREFFERQUOTE</small><b id="kRate" style="color:var(--amber)">-</b></div>
+    </div>
+
+    <div class="stats-two">
+        <div class="panel">
+            <div class="panel-title">Heatmap</div>
+            <div id="heatMount"></div>
+            <div class="heat-legend"></div>
+            <div class="heat-note" id="heatNote"></div>
+        </div>
+        <div class="panel">
+            <div class="panel-title">Bestenliste</div>
+            <table>
+                <thead><tr><th style="width:70px">Rang</th><th>Datum und Uhrzeit</th><th>Darts</th><th>Quote</th></tr></thead>
+                <tbody id="statsTableBody"></tbody>
+            </table>
+        </div>
+    </div>
 </div>
 
+<script src="a1-board.js"></script>
 <script>
-    document.addEventListener("DOMContentLoaded", () => {
-        const tbody = document.getElementById("statsTableBody");
-        const history = JSON.parse(localStorage.getItem("a1History") || "[]");
-
-        if (history.length === 0) {
+    function render() {
+        const history = JSON.parse(localStorage.getItem("a1History") || "[]").sort((a, b) => a.totalDarts - b.totalDarts);
+        const tbody = document.getElementById("statsTableBody"); tbody.innerHTML = "";
+        document.getElementById("kGames").textContent = history.length;
+        if (history.length) {
+            document.getElementById("kBest").textContent = history[0].totalDarts;
+            document.getElementById("kAvg").textContent = Math.round(history.reduce((s, g) => s + g.totalDarts, 0) / history.length);
+            document.getElementById("kRate").textContent = (history.reduce((s, g) => s + parseFloat(g.hitRate), 0) / history.length).toFixed(1) + "%";
+        } else {
+            ["kBest", "kAvg", "kRate"].forEach(id => document.getElementById(id).textContent = "-");
             tbody.innerHTML = `<tr><td colspan="4" class="empty-state">Noch keine Spiele absolviert. Starte deinen ersten A1 Drill!</td></tr>`;
-            return;
         }
-
-        // Sortieren nach wenigsten Darts (aufsteigend)
-        history.sort((a, b) => a.totalDarts - b.totalDarts);
-
-        history.forEach((game, index) => {
-            const row = document.createElement("tr");
-            
-            let rankClass = "";
-            if (index === 0) rankClass = "rank-1";
-            else if (index === 1) rankClass = "rank-2";
-            else if (index === 2) rankClass = "rank-3";
-
-            row.innerHTML = `
-                <td class="${rankClass}">#${index + 1}</td>
-                <td>${game.date}</td>
-                <td><b>${game.totalDarts}</b> Darts</td>
-                <td>${game.hitRate}%</td>
-            `;
-            tbody.appendChild(row);
+        history.forEach((g, i) => {
+            const tr = document.createElement("tr"), rc = i === 0 ? "rank-1" : i === 1 ? "rank-2" : i === 2 ? "rank-3" : "";
+            tr.innerHTML = `<td class="${rc}">#${i + 1}</td><td>${g.date}</td><td><b>${g.totalDarts}</b></td><td>${g.hitRate}%</td>`;
+            tbody.appendChild(tr);
         });
-    });
+        const heat = JSON.parse(localStorage.getItem("a1Heat") || "{}"), mount = document.getElementById("heatMount");
+        mount.innerHTML = DartBoard.svg({ plain: true });
+        const svg = mount.querySelector("svg"), games = heat._games || 0;
+        if (games) { DartBoard.heat(svg, heat); document.getElementById("heatNote").textContent = `Auswertung aus ${games} abgeschlossenen Drills. Fehlwürfe: ${heat.MISS || 0}. Je heißer die Farbe, desto öfter getroffen.`; }
+        else document.getElementById("heatNote").textContent = "Die Heatmap füllt sich ab dem nächsten abgeschlossenen Drill.";
+    }
+    function clearStats() {
+        if (confirm("Wirklich die gesamte Historie und die Heatmap löschen?")) { localStorage.removeItem("a1History"); localStorage.removeItem("a1Heat"); render(); }
+    }
+    document.addEventListener("DOMContentLoaded", render);
 </script>
-
 </body>
 </html>
