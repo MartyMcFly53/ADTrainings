@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>30 Darts Challenge – Bestenliste</title>
+  <link rel="stylesheet" href="thirtydarts.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <h1>BESTENLISTE</h1>
+      <p class="subtitle">Nur erfolgreiche 30-Dart-Serien – Datum &amp; Segment</p>
+
+      <div class="header-actions">
+        <a href="thirtydarts.html" class="hdr-btn">Zur Challenge</a>
+        <button class="hdr-btn" onclick="clearThirtyStats()">Liste leeren</button>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <div id="leaderboard"></div>
+
+  </div>
+
+  <script>
+    window.onload = () => {
+      const box = document.getElementById("leaderboard");
+      const raw = JSON.parse(localStorage.getItem("thirtyDartsHistory") || "[]");
+      // Sicherheitsfilter: nur echte 30er-Serien aufnehmen
+      const completed = raw.filter(item => (item.bestStreak || 0) >= 30);
+
+      if (completed.length === 0) {
+        box.innerHTML = "<div class='board-card' style='color: var(--cream-muted);'>Noch kein 30er-Lauf abgeschlossen. Sobald du 30 Treffer in Folge schaffst, erscheinst du hier.</div>";
+        return;
+      }
+
+      completed.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "rank-item" + (idx === 0 ? " top-one" : "");
+        row.innerHTML = `
+          <div>
+            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">#${idx + 1} • Datum</div>
+            <div style="font-size: 18px; font-weight: 700; color: var(--cream);">${item.date}</div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">Segment</div>
+            <div style="font-size: 22px; font-weight: 700; color: #5fd38d;">${item.target}</div>
+          </div>
+        `;
+        box.appendChild(row);
+      });
+    };
+
+    function clearThirtyStats() {
+      if (confirm("Bestenliste der 30-Darts-Challenge wirklich löschen?")) {
+        localStorage.removeItem("thirtyDartsHistory");
+        location.reload();
+      }
+    }
+  </script>
+</body>
+</html>

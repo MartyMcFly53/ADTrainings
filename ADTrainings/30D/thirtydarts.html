@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>30 Darts Challenge</title>
+  <link rel="stylesheet" href="thirtydarts.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <h1>30 DARTS CHALLENGE</h1>
+      <p class="subtitle">30 Treffer in Folge auf ein Segment – jeder Fehlwurf setzt auf 0</p>
+
+      <div class="header-actions">
+        <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
+        <button class="hdr-btn" onclick="resetBoard()">Board Reset</button>
+        <button class="hdr-btn" onclick="location.reload()">Neustart</button>
+        <a href="thirtydarts-stats.html" class="hdr-btn">Bestenliste</a>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <!-- Auswahl des Zielsegments -->
+    <section id="startScreen" class="board-card">
+      <div class="section-title">Zielsegment wählen (Single, Double &amp; Triple zählen)</div>
+      <div class="segment-grid" id="segmentSelector"></div>
+      <button class="start-btn" onclick="startChallengeFromUI()">Challenge starten</button>
+    </section>
+
+    <!-- Aktives Spiel -->
+    <section id="gameInterface" style="display: none;">
+      <div class="board-card" id="mainChallengeCard">
+        <div class="section-title" id="activeSegmentLabel">SEGMENT: 20</div>
+
+        <!-- Fortschrittsanzeige in Form eines Dartpfeils (30 Segmente) -->
+        <div class="dart-progress-wrap">
+          <svg class="dart-progress-svg" viewBox="0 0 760 110" aria-label="Dartpfeil Fortschritt">
+            <!-- Spitze (links) -->
+            <polygon points="10,55 48,47 48,63" fill="#b8ae9c" />
+            <line x1="48" y1="55" x2="72" y2="55" stroke="#f3ead8" stroke-width="4" />
+
+            <!-- Barrel (30 kleine Treffer-Segmente von x=76 bis x=586) -->
+            <g id="dartArrowSteps"></g>
+
+            <!-- Shaft & Flight (rechts) -->
+            <rect x="594" y="49" width="54" height="12" rx="2" fill="#2b2e34" stroke="#f3ead8" stroke-width="1.2" />
+            <polygon points="648,49 748,16 726,55 748,94 648,61" fill="#c82829" stroke="#f3ead8" stroke-width="1.5" />
+            <polygon points="648,55 748,36 726,55 748,74" fill="#1e7f43" />
+          </svg>
+        </div>
+
+        <div class="hud-row">
+          <div class="stat-box">
+            <div class="stat-label">Aktuelle Serie</div>
+            <div class="stat-num streak-val" id="currentStreak">0 / 30</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Bester Lauf</div>
+            <div class="stat-num" id="bestStreak">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Versuche / Darts</div>
+            <div class="stat-num"><span id="totalAttempts">1</span> / <span id="totalDarts">0</span></div>
+          </div>
+        </div>
+
+        <div class="status-banner" id="gameStatusInfo">Bereit für den ersten Wurf</div>
+      </div>
+
+      <!-- Aktuelle Aufnahme (klickbar zum Korrigieren) -->
+      <div class="board-card">
+        <div class="section-title">Aktuelle Aufnahme (bei Fehlwurf-Erkennung anklicken)</div>
+        <div class="throws-row">
+          <div class="throw-slot" id="throwBox1" onclick="openCorrection(0)">
+            <div class="stat-label">Pfeil 1</div>
+            <div id="throw1" style="font-size: 20px; font-weight: 700;">-</div>
+          </div>
+          <div class="throw-slot" id="throwBox2" onclick="openCorrection(1)">
+            <div class="stat-label">Pfeil 2</div>
+            <div id="throw2" style="font-size: 20px; font-weight: 700;">-</div>
+          </div>
+          <div class="throw-slot" id="throwBox3" onclick="openCorrection(2)">
+            <div class="stat-label">Pfeil 3</div>
+            <div id="throw3" style="font-size: 20px; font-weight: 700;">-</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Korrektur-Modal -->
+  <div class="modal-bg" id="corrModal">
+    <div class="modal-card">
+      <div class="section-title" id="corrTitle">Pfeil korrigieren</div>
+      <div class="modal-actions" id="corrOptions"></div>
+      <button class="hdr-btn" onclick="closeCorrModal()">Schließen</button>
+    </div>
+  </div>
+
+  <!-- Abschluss-Modal (erscheint erst nach dem Pfeileziehen bei 30/30) -->
+  <div class="modal-bg" id="winModal">
+    <div class="modal-card">
+      <div class="section-title" style="color: #5fd38d;">30 DARTS IN FOLGE GESCHAFFT</div>
+      <h2 style="font-family: 'Cinzel', serif; font-size: 26px; margin-bottom: 10px;" id="winSegmentText">Segment: 20</h2>
+      <p style="color: var(--cream-muted); font-size: 14px;" id="winDateText"></p>
+      <div style="margin-top: 20px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+        <a href="thirtydarts-stats.html" class="start-btn" style="text-decoration: none; font-size: 13px; padding: 12px 22px;">Zur Bestenliste</a>
+        <button class="hdr-btn" onclick="location.reload()">Nochmal spielen</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="thirtydarts.js"></script>
+  <script>
+    let chosenSegment = 20;
+    let corrIndex = null;
+
+    (function initUI() {
+      const grid = document.getElementById("segmentSelector");
+      for (let i = 1; i <= 20; i++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "seg-btn" + (i === chosenSegment ? " selected" : "");
+        btn.textContent = i;
+        btn.onclick = () => {
+          chosenSegment = i;
+          grid.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("selected"));
+          btn.classList.add("selected");
+        };
+        grid.appendChild(btn);
+      }
+      const bullBtn = document.createElement("button");
+      bullBtn.type = "button";
+      bullBtn.className = "seg-btn bull-btn" + (chosenSegment === 25 ? " selected" : "");
+      bullBtn.textContent = "BULL";
+      bullBtn.onclick = () => {
+        chosenSegment = 25;
+        grid.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("selected"));
+        bullBtn.classList.add("selected");
+      };
+      grid.appendChild(bullBtn);
+
+      // 30 Segmente im Dartpfeil-Barrel zeichnen
+      const stepsGroup = document.getElementById("dartArrowSteps");
+      for (let s = 0; s < 30; s++) {
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", String(78 + s * 17));
+        rect.setAttribute("y", "43");
+        rect.setAttribute("width", "14");
+        rect.setAttribute("height", "24");
+        rect.setAttribute("rx", "2");
+        rect.setAttribute("class", "dart-step-empty");
+        rect.setAttribute("data-step", String(s + 1));
+        stepsGroup.appendChild(rect);
+      }
+    })();
+
+    function startChallengeFromUI() {
+      document.getElementById("activeSegmentLabel").textContent =
+        "SEGMENT: " + (chosenSegment === 25 ? "BULL" : chosenSegment);
+      startThirtyDartsChallenge(chosenSegment);
+    }
+
+    // Hook in das UI-Update der Spiellogik, um Dartpfeil & klickbare Slots zu aktualisieren
+    const _origUpdateUI = updateUI;
+    updateUI = function () {
+      _origUpdateUI();
+      const steps = document.querySelectorAll("#dartArrowSteps rect");
+      steps.forEach((el, idx) => {
+        el.setAttribute("class", idx < gameState.currentStreak ? "dart-step-hit" : "dart-step-empty");
+      });
+
+      for (let i = 0; i < 3; i++) {
+        const slot = document.getElementById("throwBox" + (i + 1));
+        if (slot) {
+          slot.classList.toggle("editable", i < gameState.currentTurnThrows.length);
+        }
+      }
+    };
+
+    function triggerMissResetEffect() {
+      const card = document.getElementById("mainChallengeCard");
+      if (!card) return;
+      card.classList.remove("reset-flash");
+      void card.offsetWidth;
+      card.classList.add("reset-flash");
+    }
+
+    function openCorrection(idx) {
+      if (idx >= gameState.currentTurnThrows.length) return;
+      corrIndex = idx;
+      const lbl = config.targetNumber === 25 ? "BULL" : config.targetNumber;
+      document.getElementById("corrTitle").textContent = `Pfeil ${idx + 1} korrigieren (Ziel: ${lbl})`;
+
+      const opts = document.getElementById("corrOptions");
+      opts.innerHTML = "";
+
+      const choices = config.targetNumber === 25
+        ? [
+            { text: "Treffer: Single Bull", hit: true, name: "SBULL", mult: 1 },
+            { text: "Treffer: Bullseye", hit: true, name: "DBULL", mult: 2 },
+            { text: "Fehlwurf / Miss (Serie -> 0)", hit: false, name: "MISS", mult: 0, miss: true }
+          ]
+        : [
+            { text: `Treffer: Single ${lbl}`, hit: true, name: `S${lbl}`, mult: 1 },
+            { text: `Treffer: Double ${lbl}`, hit: true, name: `D${lbl}`, mult: 2 },
+            { text: `Treffer: Triple ${lbl}`, hit: true, name: `T${lbl}`, mult: 3 },
+            { text: "Fehlwurf / Miss (Serie -> 0)", hit: false, name: "MISS", mult: 0, miss: true }
+          ];
+
+      choices.forEach(c => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-btn" + (c.miss ? " miss" : "");
+        btn.textContent = c.text;
+        btn.onclick = () => {
+          applyArrowCorrection(corrIndex, c.hit, c.name, c.mult);
+          closeCorrModal();
+        };
+        opts.appendChild(btn);
+      });
+
+      document.getElementById("corrModal").classList.add("open");
+    }
+
+    function closeCorrModal() {
+      corrIndex = null;
+      document.getElementById("corrModal").classList.remove("open");
+    }
+
+    function showEndStatsModal(entry) {
+      document.getElementById("winSegmentText").textContent = "Segment: " + entry.target;
+      document.getElementById("winDateText").textContent = "Geschafft am: " + entry.date;
+      document.getElementById("winModal").classList.add("open");
+    }
+
+    function resetBoard() {
+      fetch(`http://${boardIp}:3180/api/reset`, { method: "POST" }).catch(() => {});
+    }
+  </script>
+</body>
+</html>

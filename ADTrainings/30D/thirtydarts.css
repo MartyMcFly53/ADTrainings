@@ -1,0 +1,376 @@
+/* ==========================================
+   30 DARTS CHALLENGE – Board Dark / Cream / Red & Green
+========================================== */
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Cinzel:wght@700;900&display=swap');
+
+:root {
+  --bg-matte: #111214;
+  --panel-matte: #181a1d;
+  --panel-alt: #1f2226;
+  --cream: #f3ead8;
+  --cream-muted: #b8ae9c;
+  --board-red: #c82829;
+  --board-green: #1e7f43;
+  --border-subtle: #2b2e34;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Chakra Petch', sans-serif;
+}
+
+body {
+  background-color: var(--bg-matte);
+  background-image: radial-gradient(circle at 50% 0%, rgba(30, 127, 67, 0.12), transparent 55%),
+                    radial-gradient(circle at 85% 20%, rgba(200, 40, 41, 0.08), transparent 45%);
+  color: var(--cream);
+  min-height: 100vh;
+  padding: 28px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.app {
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* ---------- Header ---------- */
+.module-header {
+  margin-bottom: 26px;
+}
+
+.module-header h1 {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: var(--cream);
+  margin-bottom: 6px;
+}
+
+.subtitle {
+  color: var(--cream-muted);
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.header-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.status-ready,
+.status-takeout {
+  padding: 8px 15px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.status-ready {
+  background: rgba(30, 127, 67, 0.18);
+  color: #5fd38d;
+  border: 1px solid var(--board-green);
+}
+
+.status-takeout {
+  background: rgba(200, 40, 41, 0.2);
+  color: #ff7b7c;
+  border: 1px solid var(--board-red);
+}
+
+.hdr-btn {
+  padding: 8px 15px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--cream);
+  background: var(--panel-alt);
+  border: 1px solid var(--border-subtle);
+  transition: 0.18s ease;
+}
+
+.hdr-btn:hover {
+  border-color: var(--cream);
+  background: #272b30;
+}
+
+/* ---------- Panels & Segment-Auswahl ---------- */
+.board-card {
+  background: var(--panel-matte);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 24px;
+  margin-bottom: 20px;
+}
+
+.board-card.reset-flash {
+  animation: missShake 0.45s ease;
+}
+
+@keyframes missShake {
+  0%, 100% { border-color: var(--border-subtle); transform: translateX(0); }
+  25% { border-color: var(--board-red); transform: translateX(-6px); }
+  75% { border-color: var(--board-red); transform: translateX(6px); }
+}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--cream-muted);
+  margin-bottom: 14px;
+}
+
+.segment-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+@media (max-width: 640px) {
+  .segment-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.seg-btn {
+  padding: 12px 6px;
+  border-radius: 5px;
+  background: var(--panel-alt);
+  color: var(--cream);
+  border: 1px solid var(--border-subtle);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.seg-btn:hover {
+  border-color: var(--board-green);
+}
+
+.seg-btn.selected {
+  background: var(--board-green);
+  color: var(--cream);
+  border-color: #46b871;
+}
+
+.seg-btn.bull-btn.selected {
+  background: var(--board-red);
+  border-color: #ef5a5b;
+}
+
+.start-btn {
+  padding: 15px 36px;
+  border-radius: 5px;
+  border: none;
+  background: var(--board-red);
+  color: var(--cream);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: 0.18s ease;
+}
+
+.start-btn:hover {
+  background: #df3334;
+  transform: translateY(-1px);
+}
+
+/* ---------- Fortschrittsanzeige in Form eines Dartpfeils ---------- */
+.dart-progress-wrap {
+  margin: 18px 0 22px;
+  padding: 16px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.dart-progress-svg {
+  width: 100%;
+  max-width: 760px;
+  height: 110px;
+  display: block;
+  margin: 0 auto;
+}
+
+.dart-step-hit {
+  fill: var(--board-green);
+  stroke: var(--cream);
+  stroke-width: 1.2;
+  transition: fill 0.15s ease;
+}
+
+.dart-step-empty {
+  fill: #24272c;
+  stroke: #3c4048;
+  stroke-width: 1.2;
+}
+
+/* ---------- HUD & Würfe ---------- */
+.hud-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 680px) {
+  .hud-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stat-box {
+  background: var(--panel-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 16px;
+}
+
+.stat-label {
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--cream-muted);
+  margin-bottom: 6px;
+}
+
+.stat-num {
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--cream);
+}
+
+.stat-num.streak-val {
+  color: #5fd38d;
+}
+
+.throws-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.throw-slot {
+  background: var(--bg-matte);
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  padding: 12px;
+}
+
+.throw-slot.editable {
+  cursor: pointer;
+}
+
+.throw-slot.editable:hover {
+  border-color: var(--cream);
+}
+
+.status-banner {
+  margin-top: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cream);
+}
+
+/* ---------- Modal (Korrektur & Abschluss) ---------- */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  padding: 18px;
+}
+
+.modal-bg.open {
+  display: flex;
+}
+
+.modal-card {
+  background: var(--panel-matte);
+  border: 1px solid var(--cream);
+  border-radius: 8px;
+  padding: 24px;
+  max-width: 460px;
+  width: 100%;
+  text-align: center;
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.choice-btn {
+  padding: 12px;
+  border-radius: 5px;
+  border: 1px solid var(--board-green);
+  background: rgba(30, 127, 67, 0.2);
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.choice-btn:hover {
+  background: var(--board-green);
+}
+
+.choice-btn.miss {
+  border-color: var(--board-red);
+  background: rgba(200, 40, 41, 0.2);
+}
+
+.choice-btn.miss:hover {
+  background: var(--board-red);
+}
+
+/* ---------- Bestenliste ---------- */
+.rank-item {
+  background: var(--panel-matte);
+  border: 1px solid var(--border-subtle);
+  border-left: 5px solid var(--board-green);
+  border-radius: 6px;
+  padding: 16px 20px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  text-align: left;
+}
+
+.rank-item.top-one {
+  border-left-color: var(--board-red);
+  border-color: var(--cream);
+}
