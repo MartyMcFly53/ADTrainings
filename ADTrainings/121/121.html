@@ -8,6 +8,30 @@
 </head>
 <body>
 
+    <div class="board-wire-bg" aria-hidden="true">
+        <svg viewBox="0 0 1000 1000" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="500" cy="500" r="470" stroke="rgba(244,239,230,0.045)" stroke-width="1.5"/>
+            <circle cx="500" cy="500" r="395" stroke="rgba(244,239,230,0.06)" stroke-width="1.5"/>
+            <circle cx="500" cy="500" r="365" stroke="rgba(244,239,230,0.05)" stroke-width="1"/>
+            <circle cx="500" cy="500" r="245" stroke="rgba(244,239,230,0.06)" stroke-width="1.5"/>
+            <circle cx="500" cy="500" r="218" stroke="rgba(244,239,230,0.05)" stroke-width="1"/>
+            <circle cx="500" cy="500" r="52" stroke="rgba(244,239,230,0.06)" stroke-width="1.2"/>
+            <circle cx="500" cy="500" r="22" stroke="rgba(244,239,230,0.07)" stroke-width="1.2"/>
+            <g stroke="rgba(244,239,230,0.045)" stroke-width="1">
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(9 500 500)"/>
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(27 500 500)"/>
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(45 500 500)"/>
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(63 500 500)"/>
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(81 500 500)"/>
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(99 500 500)"/>
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(117 500 500)"/>
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(135 500 500)"/>
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(153 500 500)"/>
+                <line x1="500" y1="30" x2="500" y2="970" transform="rotate(171 500 500)"/>
+            </g>
+        </svg>
+    </div>
+
     <div id="flashMessage" class="flash-message"></div>
 
     <header>
@@ -15,24 +39,13 @@
         <p class="subtitle">Solo Finish-Training • 20 Legs • 9 Darts • Double Out</p>
 
         <div class="status-control-container">
-            <div id="boardStatusBadge" class="status-ready">
-                🟢 Board: Verbindet...
-            </div>
-            <button id="resetBoardBtn" onclick="resetAutodartsBoard()">
-                🔄 Board Reset
-            </button>
-            <button id="abortGameBtn" onclick="resetSession()">
-                ❌ Training abbrechen
-            </button>
-            <button id="configIpBtn" onclick="changeBoardIp()">
-                ⚙️ IP
-            </button>
-            <button id="stats121Btn" onclick="window.location.href='121-stats.html'">
-                📊 121 Statistik
-            </button>
-            <button id="a1LinkBtn" onclick="window.location.href='../index.html'">
-    🏠 Startseite
-            </button>
+            <div id="boardStatusBadge" class="status-ready">🟢 Board: Verbindet...</div>
+            <button id="soundToggleBtn" class="sound-on" onclick="toggleSound()">🔊 Ton: An</button>
+            <button id="resetBoardBtn" onclick="resetAutodartsBoard()">🔄 Board Reset</button>
+            <button id="abortGameBtn" onclick="resetSession()">❌ Training abbrechen</button>
+            <button id="configIpBtn" onclick="changeBoardIp()">⚙️ IP</button>
+            <button id="stats121Btn" onclick="window.location.href='121-stats.html'">📊 121 Statistik</button>
+            <button id="a1LinkBtn" onclick="window.location.href='../index.html'">🏠 Startseite</button>
         </div>
 
         <div class="action-bar">
@@ -44,14 +57,16 @@
     <main class="dashboard-grid">
         <!-- Linkes Panel: Session-Statistiken -->
         <section class="panel">
-            <div class="panel-title">SESSION CHECKOUT-QUOTE (LEGS)</div>
-            <div class="big-number cyan" id="checkoutRate">0.0%</div>
-            <div class="sub-label" id="playerLevelBadge">Niveau: Noch keine Legs gespielt</div>
+            <div>
+                <div class="panel-title">SESSION CHECKOUT-QUOTE (LEGS)</div>
+                <div class="big-number amber" id="checkoutRate">0.0%</div>
+                <div class="sub-label" id="playerLevelBadge">Niveau: Noch keine Legs gespielt</div>
+            </div>
 
             <div class="mini-grid">
                 <div class="mini-box">
                     <span class="mini-label">Aktuelles Ziel</span>
-                    <span class="mini-val cyan" id="currentLevelTarget">121</span>
+                    <span class="mini-val amber" id="currentLevelTarget">121</span>
                 </div>
                 <div class="mini-box">
                     <span class="mini-label">Höchstes Finish</span>
@@ -63,16 +78,39 @@
                 </div>
                 <div class="mini-box">
                     <span class="mini-label">Doppel-Quote (Darts)</span>
-                    <span class="mini-val cyan" id="doubleDartRate">0.0%</span>
+                    <span class="mini-val cream" id="doubleDartRate">0.0%</span>
                 </div>
             </div>
         </section>
 
-        <!-- Mittleres Panel: Aktueller Restscore & Checkout-Weg -->
+        <!-- Mittleres Panel: Restscore + Live-Dartboard + Direkte Wurfanzeige -->
         <section class="panel center-panel">
-            <div class="panel-title">RESTSCORE</div>
-            <div class="target-display" id="remainingScore">121</div>
-            <div class="checkout-guide" id="checkoutGuide">T20 • T11 • D14</div>
+            <div class="center-top">
+                <div class="panel-title">RESTSCORE &amp; AKTUELLES ZIEL</div>
+                <div class="target-display" id="remainingScore">121</div>
+                <div class="checkout-guide" id="checkoutGuide">T20 • T11 • D14</div>
+            </div>
+
+            <!-- Live-Dartboard direkt darunter ohne Leerraum -->
+            <div class="live-dartboard-wrap">
+                <svg id="liveDartboardSvg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" aria-label="Live Dartboard"></svg>
+            </div>
+
+            <div class="board-legend">
+                <span class="legend-item"><span class="legend-dot target"></span>Ziel</span>
+                <span class="legend-item"><span class="legend-dot hit"></span>Treffer</span>
+                <span class="legend-item"><span class="legend-dot miss"></span>Fehlwurf</span>
+            </div>
+
+            <!-- Direkte 3-Dart Wurfanzeige (Klick zum Korrigieren) -->
+            <div class="inline-throws-wrap">
+                <div class="inline-throws-label">AKTUELLE AUFNAHME (Klick zum Korrigieren)</div>
+                <div class="throws-grid" id="lastThrows">
+                    <div class="throw-card empty-slot"><div class="throw-hit">-</div><div class="throw-score">Pfeil 1</div></div>
+                    <div class="throw-card empty-slot"><div class="throw-hit">-</div><div class="throw-score">Pfeil 2</div></div>
+                    <div class="throw-card empty-slot"><div class="throw-hit">-</div><div class="throw-score">Pfeil 3</div></div>
+                </div>
+            </div>
 
             <div class="progress-group">
                 <div class="progress-header">
@@ -87,8 +125,14 @@
 
         <!-- Rechtes Panel: Leg-Verlauf / Aufnahmen -->
         <section class="panel">
-            <div class="panel-title">AUFNAHMEN IM LEG</div>
-            <div class="visit-list" id="visitList"></div>
+            <div>
+                <div class="panel-title">AUFNAHMEN IM LEG</div>
+                <div class="visit-list" id="visitList">
+                    <div class="visit-row active"><span>Aufnahme 1</span><span>- / - / -</span><span>Start: 121</span></div>
+                    <div class="visit-row"><span>Aufnahme 2</span><span>- / - / -</span><span>-</span></div>
+                    <div class="visit-row"><span>Aufnahme 3</span><span>- / - / -</span><span>-</span></div>
+                </div>
+            </div>
 
             <div class="level-reference">
                 <div class="ref-title">Richtwerte Checkout-Quote</div>
@@ -99,12 +143,6 @@
             </div>
         </section>
     </main>
-
-    <!-- Aktuelle Aufnahme (3 Pfeile zum Anklicken & Korrigieren) -->
-    <section class="throws-section">
-        <div class="section-title">AKTUELLE AUFNAHME (Klick zum Korrigieren)</div>
-        <div class="throws-grid" id="lastThrows"></div>
-    </section>
 
     <!-- Korrektur-Modal -->
     <div id="correctionModal" class="modal hidden">

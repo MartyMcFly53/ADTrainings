@@ -2,15 +2,118 @@
 
 /* ==========================================
    121 CHECKOUT SOLO (20 LEGS) - Autodarts
-   Mit Zwei-Bedingungen-Prinzip, permanenter Korrektur & sofortigem Takeout-Reset
 ========================================== */
 
 const MAX_LEGS = 20;
+const BOARD_NUMBERS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 
 let boardIp = localStorage.getItem("autodarts_ip") || "192.168.2.91";
-const ws = new WebSocket(`ws://${boardIp}:3180/api/events`);
+let ws = null;
 let lastNumThrows = 0;
 
+function generateId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+    }
+    return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+}
+
+/* ==========================================
+   SYNTHETISCHER SOUND (Web Audio API)
+========================================== */
+const soundEngine = {
+    ctx: null,
+    enabled: localStorage.getItem("dart121_sound") !== "false",
+
+    initOnFirstClick() {
+        const unlock = () => {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === "suspended") {
+                this.ctx.resume().catch(() => {});
+            }
+            window.removeEventListener("pointerdown", unlock);
+            window.removeEventListener("keydown", unlock);
+        };
+        window.addEventListener("pointerdown", unlock);
+        window.addEventListener("keydown", unlock);
+    },
+
+    tone(freq, duration, type = "sine", gainVal = 0.14, delay = 0) {
+        if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+    },
+
+    playHit() {
+        this.tone(587.33, 0.11, "triangle", 0.15, 0);
+        this.tone(880, 0.16, "sine", 0.12, 0.05);
+    },
+
+    playMiss() {
+        this.tone(185, 0.14, "sawtooth", 0.1, 0);
+        this.tone(138.59, 0.22, "sawtooth", 0.09, 0.08);
+    },
+
+    playRoundCleared() {
+        this.tone(523.25, 0.14, "triangle", 0.16, 0);
+        this.tone(659.25, 0.14, "triangle", 0.16, 0.1);
+        this.tone(783.99, 0.28, "triangle", 0.18, 0.2);
+    },
+
+    playStreak() {
+        this.tone(587.33, 0.12, "triangle", 0.16, 0);
+        this.tone(739.99, 0.12, "triangle", 0.16, 0.09);
+        this.tone(880.00, 0.12, "triangle", 0.16, 0.18);
+        this.tone(1174.66, 0.34, "sine", 0.18, 0.27);
+    },
+
+    playGameEnd() {
+        const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        notes.forEach((n, idx) => {
+            this.tone(n, idx === notes.length - 1 ? 0.45 : 0.14, "triangle", 0.17, idx * 0.11);
+        });
+    }
+};
+
+function toggleSound() {
+    soundEngine.enabled = !soundEngine.enabled;
+    localStorage.setItem("dart121_sound", String(soundEngine.enabled));
+    updateSoundButtonUI();
+    if (soundEngine.enabled) {
+        setTimeout(() => soundEngine.playHit(), 30);
+    }
+}
+
+function updateSoundButtonUI() {
+    const btn = document.getElementById("soundToggleBtn");
+    if (!btn) return;
+    if (soundEngine.enabled) {
+        btn.textContent = "🔊 Ton: An";
+        btn.className = "sound-on";
+    } else {
+        btn.textContent = "🔇 Ton: Aus";
+        btn.className = "sound-off";
+    }
+}
+
+/* ==========================================
+   CHECKOUT-WEGE
+========================================== */
 const CHECKOUT_PATHS = {
     170: "T20 • T20 • DBULL", 167: "T20 • T19 • DBULL", 164: "T20 • T18 • DBULL",
     161: "T20 • T17 • DBULL", 160: "T20 • T20 • D20",   158: "T20 • T20 • D19",
@@ -60,6 +163,7 @@ const state = {
     highestCheckout: 0,
     legsWon: 0,
     legsLost: 0,
+    winStreak: 0,
     doubleAttempts: 0,
     doubleHits: 0,
     legThrows: [],
@@ -68,50 +172,264 @@ const state = {
     sessionFinished: false
 };
 
-ws.onopen = () => {
-    updateBoardStatusUI("ready", false);
-};
-ws.onerror = (err) => console.error("WS Fehler:", err);
-ws.onclose = () => {
-    const badge = document.getElementById("boardStatusBadge");
-    if (badge) {
-        badge.textContent = "🔴 Board getrennt";
-        badge.className = "";
+/* ==========================================
+   LIVE-DARTBOARD SVG GENERATOR & UPDATER
+========================================== */
+const segmentCenters = {};
+
+function polarToCartesian(cx, cy, r, angleDeg) {
+    const rad = (angleDeg - 90) * Math.PI / 180.0;
+    return {
+        x: cx + r * Math.cos(rad),
+        y: cy + r * Math.sin(rad)
+    };
+}
+
+function createRingSectorPath(cx, cy, rInner, rOuter, startAngle, endAngle) {
+    const p1 = polarToCartesian(cx, cy, rOuter, startAngle);
+    const p2 = polarToCartesian(cx, cy, rOuter, endAngle);
+    const p3 = polarToCartesian(cx, cy, rInner, endAngle);
+    const p4 = polarToCartesian(cx, cy, rInner, startAngle);
+    return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} ` +
+           `A ${rOuter} ${rOuter} 0 0 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} ` +
+           `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)} ` +
+           `A ${rInner} ${rInner} 0 0 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)} Z`;
+}
+
+function buildLiveDartboard() {
+    const svg = document.getElementById("liveDartboardSvg");
+    if (!svg) return;
+    svg.innerHTML = "";
+
+    const cx = 200;
+    const cy = 200;
+    const ns = "http://www.w3.org/2000/svg";
+
+    const outerRing = document.createElementNS(ns, "circle");
+    outerRing.setAttribute("cx", cx);
+    outerRing.setAttribute("cy", cy);
+    outerRing.setAttribute("r", "194");
+    outerRing.setAttribute("fill", "#121214");
+    outerRing.setAttribute("stroke", "rgba(244,239,230,0.16)");
+    outerRing.setAttribute("stroke-width", "1.5");
+    outerRing.setAttribute("id", "seg-MISS");
+    outerRing.setAttribute("class", "dart-seg");
+    svg.appendChild(outerRing);
+
+    const rBullDouble = 11;
+    const rBullSingle = 24;
+    const rTrebleInner = 94;
+    const rTrebleOuter = 108;
+    const rDoubleInner = 152;
+    const rDoubleOuter = 166;
+    const rNumbers = 181;
+
+    BOARD_NUMBERS.forEach((num, i) => {
+        const startAngle = i * 18 - 9;
+        const endAngle = i * 18 + 9;
+        const midAngle = i * 18;
+        const isDark = i % 2 === 0;
+
+        const singleFill = isDark ? "#18181b" : "#262522";
+        const ringFill = isDark ? "#2f2c27" : "#3a3630";
+
+        const rings = [
+            { id: `S${num}`, rIn: rBullSingle, rOut: rTrebleInner, fill: singleFill, rMid: (rBullSingle + rTrebleInner) / 2 },
+            { id: `T${num}`, rIn: rTrebleInner, rOut: rTrebleOuter, fill: ringFill, rMid: (rTrebleInner + rTrebleOuter) / 2 },
+            { id: `S${num}_OUT`, rIn: rTrebleOuter, rOut: rDoubleInner, fill: singleFill, rMid: (rTrebleOuter + rDoubleInner) / 2, alias: `S${num}` },
+            { id: `D${num}`, rIn: rDoubleInner, rOut: rDoubleOuter, fill: ringFill, rMid: (rDoubleInner + rDoubleOuter) / 2 }
+        ];
+
+        rings.forEach(r => {
+            const path = document.createElementNS(ns, "path");
+            path.setAttribute("d", createRingSectorPath(cx, cy, r.rIn, r.rOut, startAngle, endAngle));
+            path.setAttribute("fill", r.fill);
+            path.setAttribute("stroke", "rgba(244,239,230,0.22)");
+            path.setAttribute("stroke-width", "0.8");
+            path.setAttribute("id", `seg-${r.id}`);
+            path.setAttribute("class", "dart-seg");
+            path.dataset.segKey = r.alias || r.id;
+            svg.appendChild(path);
+
+            if (!r.alias || r.id === `S${num}_OUT`) {
+                segmentCenters[r.alias || r.id] = polarToCartesian(cx, cy, r.rMid, midAngle);
+            }
+        });
+
+        const labelPos = polarToCartesian(cx, cy, rNumbers, midAngle);
+        const text = document.createElementNS(ns, "text");
+        text.setAttribute("x", labelPos.x.toFixed(1));
+        text.setAttribute("y", labelPos.y.toFixed(1));
+        text.setAttribute("fill", "#f4efe6");
+        text.setAttribute("font-family", "Barlow Condensed, Arial Narrow, sans-serif");
+        text.setAttribute("font-size", "14");
+        text.setAttribute("font-weight", "700");
+        text.setAttribute("text-anchor", "middle");
+        text.setAttribute("dominant-baseline", "central");
+        text.textContent = num;
+        svg.appendChild(text);
+    });
+
+    const sbull = document.createElementNS(ns, "circle");
+    sbull.setAttribute("cx", cx);
+    sbull.setAttribute("cy", cy);
+    sbull.setAttribute("r", rBullSingle);
+    sbull.setAttribute("fill", "#262522");
+    sbull.setAttribute("stroke", "rgba(244,239,230,0.35)");
+    sbull.setAttribute("stroke-width", "1");
+    sbull.setAttribute("id", "seg-SBULL");
+    sbull.dataset.segKey = "SBULL";
+    sbull.setAttribute("class", "dart-seg");
+    svg.appendChild(sbull);
+    segmentCenters["SBULL"] = { x: cx + 17, y: cy };
+
+    const dbull = document.createElementNS(ns, "circle");
+    dbull.setAttribute("cx", cx);
+    dbull.setAttribute("cy", cy);
+    dbull.setAttribute("r", rBullDouble);
+    dbull.setAttribute("fill", "#34302b");
+    dbull.setAttribute("stroke", "rgba(244,239,230,0.45)");
+    dbull.setAttribute("stroke-width", "1");
+    dbull.setAttribute("id", "seg-DBULL");
+    dbull.dataset.segKey = "DBULL";
+    dbull.setAttribute("class", "dart-seg");
+    svg.appendChild(dbull);
+    segmentCenters["DBULL"] = { x: cx, y: cy };
+    segmentCenters["MISS"] = { x: 200, y: 12 };
+
+    const pinsLayer = document.createElementNS(ns, "g");
+    pinsLayer.setAttribute("id", "dartPinsLayer");
+    svg.appendChild(pinsLayer);
+}
+
+function getNextTargetSegment(remaining) {
+    const suggestion = getCheckoutSuggestion(remaining);
+    if (!suggestion) return null;
+    const firstStep = suggestion.split("•")[0].trim();
+    const match = firstStep.match(/^(T\d+|D\d+|DBULL|SBULL|\d+)/);
+    if (!match) return null;
+    const token = match[1];
+    if (/^\d+$/.test(token)) return `S${token}`;
+    return token;
+}
+
+function updateLiveDartboard(remaining) {
+    const svg = document.getElementById("liveDartboardSvg");
+    if (!svg) return;
+
+    svg.querySelectorAll(".dart-seg").forEach(el => {
+        el.classList.remove("seg-target", "seg-hit", "seg-miss");
+    });
+
+    const pinsLayer = document.getElementById("dartPinsLayer");
+    if (pinsLayer) pinsLayer.innerHTML = "";
+
+    if (!state.waitingForTakeout && !state.sessionFinished && remaining > 0) {
+        const targetSeg = getNextTargetSegment(remaining);
+        if (targetSeg) {
+            svg.querySelectorAll(`[data-seg-key="${targetSeg}"]`).forEach(el => {
+                el.classList.add("seg-target");
+            });
+        }
     }
-};
 
-ws.onmessage = (msg) => {
-    if (state.sessionFinished) return;
-    const event = JSON.parse(msg.data);
-    if (!event.data) return;
+    let visitIndex = Math.floor(state.legThrows.length / 3);
+    if (state.waitingForTakeout && state.legThrows.length > 0 && state.legThrows.length % 3 === 0) {
+        visitIndex -= 1;
+    }
+    const startIdx = Math.max(0, visitIndex * 3);
+    const currentThrows = state.legThrows.slice(startIdx, startIdx + 3);
+    const ns = "http://www.w3.org/2000/svg";
 
-    if (event.type === "state") {
-        const data = event.data;
-        const throws = data.throws || [];
-        const status = data.status;
+    currentThrows.forEach((t, idx) => {
+        const isMissOrBust = t.value === "MISS" || t.value === "BUST" || t.status === "bust" || t.score === 0;
+        const segKey = (t.value === "MISS" || t.value === "BUST") ? "MISS" : t.value;
 
-        // BEDIENUNG 2: Board ist physisch leer (Takeout erfolgt)
-        if (state.waitingForTakeout) {
-            if (throws.length === 0) {
-                state.waitingForTakeout = false;
-                lastNumThrows = 0;
+        if (segKey === "MISS") {
+            const missRing = document.getElementById("seg-MISS");
+            if (missRing) missRing.classList.add("seg-miss");
+        } else {
+            svg.querySelectorAll(`[data-seg-key="${segKey}"]`).forEach(el => {
+                el.classList.remove("seg-target");
+                el.classList.add(isMissOrBust ? "seg-miss" : "seg-hit");
+            });
+        }
 
-                if (state.pendingLegResult) {
-                    finalizeLeg(state.pendingLegResult);
+        const basePos = segmentCenters[segKey] || { x: 200, y: 200 };
+        const offsetAngle = idx * 2.1;
+        const px = basePos.x + Math.cos(offsetAngle) * 4;
+        const py = basePos.y + Math.sin(offsetAngle) * 4;
+
+        if (pinsLayer) {
+            const pin = document.createElementNS(ns, "circle");
+            pin.setAttribute("cx", px.toFixed(1));
+            pin.setAttribute("cy", py.toFixed(1));
+            pin.setAttribute("r", "6");
+            pin.setAttribute("fill", isMissOrBust ? "#ef4444" : "#22c55e");
+            pin.setAttribute("stroke", "#0f0f10");
+            pin.setAttribute("stroke-width", "2");
+            pinsLayer.appendChild(pin);
+        }
+    });
+}
+
+/* ==========================================
+   WEBSOCKET & SPIELLOGIK
+========================================== */
+function connectWebSocket() {
+    try {
+        ws = new WebSocket(`ws://${boardIp}:3180/api/events`);
+    } catch (e) {
+        console.error("WS Init Fehler:", e);
+        return;
+    }
+
+    ws.onopen = () => {
+        updateBoardStatusUI("ready", false);
+    };
+
+    ws.onerror = (err) => console.error("WS Fehler:", err);
+
+    ws.onclose = () => {
+        const badge = document.getElementById("boardStatusBadge");
+        if (badge) {
+            badge.textContent = "🔴 Board getrennt";
+            badge.className = "status-offline";
+        }
+    };
+
+    ws.onmessage = (msg) => {
+        if (state.sessionFinished) return;
+        const event = JSON.parse(msg.data);
+        if (!event.data) return;
+
+        if (event.type === "state") {
+            const data = event.data;
+            const throws = data.throws || [];
+            const status = data.status;
+
+            if (state.waitingForTakeout) {
+                if (throws.length === 0) {
+                    state.waitingForTakeout = false;
+                    lastNumThrows = 0;
+
+                    if (state.pendingLegResult) {
+                        finalizeLeg(state.pendingLegResult);
+                    }
+                    updateUI();
                 }
-                updateUI();
+            }
+
+            updateBoardStatusUI(status, state.waitingForTakeout);
+
+            if (state.waitingForTakeout || state.sessionFinished) return;
+
+            if (throws.length > 0) {
+                processStateEvent(data);
             }
         }
-
-        updateBoardStatusUI(status, state.waitingForTakeout);
-
-        if (state.waitingForTakeout || state.sessionFinished) return;
-
-        if (throws.length > 0) {
-            processStateEvent(data);
-        }
-    }
-};
+    };
+}
 
 function updateBoardStatusUI(status, isWaitingTakeout) {
     const badge = document.getElementById("boardStatusBadge");
@@ -184,19 +502,20 @@ function registerThrow(hit) {
     const wasOnDouble = isDoubleFinishPossible(scoreBeforeThrow);
 
     state.legThrows.push({
-        id: crypto.randomUUID(),
+        id: generateId(),
         value: hit.display,
         score: hit.score,
         isDouble: hit.isDouble,
         wasOnDouble: wasOnDouble
     });
 
-    evaluateLegState();
+    evaluateLegState(true);
 }
 
-function evaluateLegState() {
+function evaluateLegState(playAudio = false) {
     let isLegWon = false;
     let runningScore = state.currentTargetLevel;
+    const latestThrow = state.legThrows[state.legThrows.length - 1];
 
     for (let v = 0; v < 3; v++) {
         const startIdx = v * 3;
@@ -222,7 +541,7 @@ function evaluateLegState() {
             } else if (next < 0 || next === 1 || (next === 0 && !t.isDouble)) {
                 vBust = true;
                 t.status = "bust";
-                runningScore = vStart; // Setzt Score für diese Aufnahme sauber auf den Startwert zurück
+                runningScore = vStart;
                 break;
             } else {
                 t.status = "valid";
@@ -230,6 +549,20 @@ function evaluateLegState() {
             }
         }
         if (isLegWon) break;
+    }
+
+    if (playAudio && latestThrow) {
+        if (isLegWon) {
+            if (state.winStreak + 1 >= 2) {
+                soundEngine.playStreak();
+            } else {
+                soundEngine.playRoundCleared();
+            }
+        } else if (latestThrow.status === "bust" || latestThrow.value === "MISS" || latestThrow.score === 0) {
+            soundEngine.playMiss();
+        } else {
+            soundEngine.playHit();
+        }
     }
 
     if (isLegWon) {
@@ -260,12 +593,14 @@ function finalizeLeg(result) {
 
     if (result === "WIN") {
         state.legsWon++;
+        state.winStreak++;
         if (state.currentTargetLevel > state.highestCheckout) {
             state.highestCheckout = state.currentTargetLevel;
         }
         state.currentTargetLevel += 1;
     } else if (result === "LOSS") {
         state.legsLost++;
+        state.winStreak = 0;
         state.currentTargetLevel = Math.max(121, state.currentTargetLevel - 1);
     }
 
@@ -276,7 +611,8 @@ function finalizeLeg(result) {
     if (playedLegs >= MAX_LEGS) {
         finish20LegSession();
     } else if (result === "WIN") {
-        showFlash(`⬆️ Leg ${playedLegs + 1}/${MAX_LEGS} • Neues Ziel: ${state.currentTargetLevel}`);
+        const streakTxt = state.winStreak >= 2 ? ` • 🔥 ${state.winStreak}er Serie` : "";
+        showFlash(`⬆️ Leg ${playedLegs + 1}/${MAX_LEGS} • Neues Ziel: ${state.currentTargetLevel}${streakTxt}`);
     } else {
         showFlash(`⬇️ Leg ${playedLegs + 1}/${MAX_LEGS} • Neues Ziel: ${state.currentTargetLevel}`);
     }
@@ -284,6 +620,7 @@ function finalizeLeg(result) {
 
 function finish20LegSession() {
     state.sessionFinished = true;
+    soundEngine.playGameEnd();
 
     const totalLegs = state.legsWon + state.legsLost;
     const legCheckoutRate = totalLegs > 0 ? ((state.legsWon / totalLegs) * 100).toFixed(1) : "0.0";
@@ -311,9 +648,9 @@ function finish20LegSession() {
     const resultText = document.getElementById("modalResultText");
     if (resultText) {
         resultText.innerHTML = `
-            Du hast <b style="color:#00ffa2;">${state.legsWon} von ${MAX_LEGS} Legs</b> gecheckt!<br>
-            Checkout-Quote: <b style="color:#00e5ff;">${legCheckoutRate}%</b> • Doppel-Quote: <b>${doubleDartRate}%</b><br>
-            Höchstes Finish: <b style="color:#00ffa2;">${state.highestCheckout || "-"}</b> • Platz <b>#${rank}</b>
+            Du hast <b style="color:#22c55e;">${state.legsWon} von ${MAX_LEGS} Legs</b> gecheckt!<br>
+            Checkout-Quote: <b style="color:#f59e0b;">${legCheckoutRate}%</b> • Doppel-Quote: <b>${doubleDartRate}%</b><br>
+            Höchstes Finish: <b style="color:#22c55e;">${state.highestCheckout || "-"}</b> • Platz <b>#${rank}</b>
         `;
     }
 
@@ -322,9 +659,9 @@ function finish20LegSession() {
         hsContainer.innerHTML = "";
         history.slice(0, 10).forEach((entry, idx) => {
             const row = document.createElement("div");
-            row.style.cssText = "display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px;";
+            row.style.cssText = "display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(244,239,230,0.08); font-size: 12px;";
             if (entry.id === sessionRecord.id) {
-                row.style.color = "#00e5ff";
+                row.style.color = "#f59e0b";
                 row.style.fontWeight = "bold";
             }
             row.innerHTML = `
@@ -345,6 +682,7 @@ function startNewSessionAfterFinish() {
     state.highestCheckout = 0;
     state.legsWon = 0;
     state.legsLost = 0;
+    state.winStreak = 0;
     state.doubleAttempts = 0;
     state.doubleHits = 0;
     state.legThrows = [];
@@ -442,6 +780,7 @@ function updateUI() {
     document.getElementById("dartsLeftText").textContent = `${dartsLeft} / 9 Darts (Aufnahme ${currentVisitNum}/3)`;
     document.getElementById("dartsLeftBar").style.width = `${(dartsLeft / 9) * 100}%`;
 
+    updateLiveDartboard(remaining);
     renderVisitList();
     renderCurrentVisitThrows();
 }
@@ -481,14 +820,12 @@ function renderVisitList() {
     }
 }
 
-// Die 3 aktuellen Wurf-Karten unten (Setzt sich nach Takeout sofort auf leere Slots zurück)
 function renderCurrentVisitThrows() {
     const container = document.getElementById("lastThrows");
     if (!container) return;
     container.innerHTML = "";
 
     let visitIndex = Math.floor(state.legThrows.length / 3);
-    // Solange wir noch auf das Ziehen warten, zeigen wir die geworfene Aufnahme an. Sobald gezogen wurde, springt es sofort auf die nächste freie Aufnahme!
     if (state.waitingForTakeout && state.legThrows.length > 0 && state.legThrows.length % 3 === 0) {
         visitIndex -= 1;
     }
@@ -504,20 +841,22 @@ function renderCurrentVisitThrows() {
         const absoluteIndex = currentSlotOffset + i;
 
         if (t) {
+            const isMiss = t.value === "MISS" || t.score === 0;
             if (t.status === "checkout") card.classList.add("checkout-throw");
             else if (t.status === "bust") card.classList.add("bust-throw");
+            else if (isMiss) card.classList.add("miss-throw");
             else card.classList.add("valid-throw");
 
             card.innerHTML = `
                 <div class="throw-hit">${t.value}</div>
-                <div class="throw-score">${t.score} Punkte</div>
+                <div class="throw-score">${t.score} Pkt</div>
             `;
             card.onclick = () => openCorrectionModal(t.id, t.value, absoluteIndex);
         } else {
-            card.style.opacity = "0.45";
+            card.classList.add("empty-slot");
             card.innerHTML = `
                 <div class="throw-hit">-</div>
-                <div class="throw-score">Pfeil ${i + 1} (Klick)</div>
+                <div class="throw-score">Pfeil ${i + 1}</div>
             `;
             card.onclick = () => openCorrectionModal(null, "MISS", absoluteIndex);
         }
@@ -531,7 +870,7 @@ function undoLastThrow() {
     state.legThrows.pop();
     state.pendingLegResult = null;
     state.waitingForTakeout = false;
-    evaluateLegState();
+    evaluateLegState(false);
     showFlash("Letzter Wurf zurückgenommen");
 }
 
@@ -617,7 +956,7 @@ function saveCorrection() {
             const scoreBefore = getCurrentRemaining();
             const wasOnDouble = isDoubleFinishPossible(scoreBefore);
             state.legThrows.push({
-                id: crypto.randomUUID(),
+                id: generateId(),
                 value: "MISS",
                 score: 0,
                 isDouble: false,
@@ -627,7 +966,7 @@ function saveCorrection() {
         const scoreBefore = getCurrentRemaining();
         const wasOnDouble = isDoubleFinishPossible(scoreBefore);
         state.legThrows.push({
-            id: crypto.randomUUID(),
+            id: generateId(),
             value: parsed.display,
             score: parsed.score,
             isDouble: parsed.isDouble,
@@ -638,7 +977,7 @@ function saveCorrection() {
 
     state.pendingLegResult = null;
     state.waitingForTakeout = false;
-    evaluateLegState();
+    evaluateLegState(true);
     closeCorrectionModal();
 }
 
@@ -658,8 +997,12 @@ function parseSegmentFromString(val) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    soundEngine.initOnFirstClick();
+    updateSoundButtonUI();
+    buildLiveDartboard();
     populateCorrectionDropdown();
     document.getElementById("saveCorrectionBtn").addEventListener("click", saveCorrection);
     document.getElementById("cancelCorrectionBtn").addEventListener("click", closeCorrectionModal);
     updateUI();
+    connectWebSocket();
 });

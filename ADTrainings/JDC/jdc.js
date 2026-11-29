@@ -41,7 +41,7 @@ ws.onopen = () => updateBoardStatusUI("ready", false);
 ws.onerror = (err) => console.error("WS Fehler:", err);
 ws.onclose = () => {
     const badge = document.getElementById("boardStatusBadge");
-    if (badge) { badge.textContent = "🔴 Board getrennt"; badge.className = "status-takeout"; }
+    if (badge) { badge.textContent = "Board getrennt"; badge.className = "status-takeout"; }
 };
 
 ws.onmessage = (msg) => {
@@ -79,10 +79,10 @@ function updateBoardStatusUI(status, isWaitingTakeout) {
     const badge = document.getElementById("boardStatusBadge");
     if (!badge) return;
     if (isWaitingTakeout || status === "takeout") {
-        badge.textContent = "🎯 Bitte Pfeile ziehen";
+        badge.textContent = "Bitte Pfeile ziehen";
         badge.className = "status-takeout";
     } else {
-        badge.textContent = "🟢 Board: Bereit";
+        badge.textContent = "Board: Bereit";
         badge.className = "status-ready";
     }
 }
@@ -156,7 +156,7 @@ function registerThrow(hit) {
             }
         });
         if (hasS && hasD && hasT && vThrows.length === 3) {
-            showFlash("🔥 SHANGHAI BONUS! +100 Punkte!");
+            showFlash("SHANGHAI BONUS! +100 Punkte!");
         }
     }
 
@@ -233,13 +233,13 @@ function calculateScoreAndStats() {
 }
 
 function getShirtLevel(score) {
-    if (score >= 850) return { name: "Schwarz (Black)", info: "Elite (850+ Pkt.)", color: "#ffffff", border: "#ffffff" };
-    if (score >= 700) return { name: "Rot (Red)", info: "Ligaspieler / Semi-Profi (700–849 Pkt.)", color: "#ff6565", border: "#ff6565" };
-    if (score >= 600) return { name: "Blau (Blue)", info: "Erfahrener Kneipenspieler (600–699 Pkt.)", color: "#00e5ff", border: "#00e5ff" };
-    if (score >= 450) return { name: "Grün (Green)", info: "Solider Gelegenheitsspieler (450–599 Pkt.)", color: "#00ffa2", border: "#00ffa2" };
-    if (score >= 300) return { name: "Gelb (Yellow)", info: "Fortgeschrittener Einsteiger (300–449 Pkt.)", color: "#ffeb3b", border: "#ffeb3b" };
-    if (score >= 150) return { name: "Lila (Purple)", info: "Anfänger mit Grundkenntnissen (150–299 Pkt.)", color: "#ab47bc", border: "#ab47bc" };
-    return { name: "Weiß (White)", info: "Einsteiger (0–149 Pkt.)", color: "#cbd5e1", border: "#cbd5e1" };
+    if (score >= 850) return { name: "Schwarz (Black)", info: "Elite (850+ Pkt.)", color: "#efe6cf", border: "#efe6cf" };
+    if (score >= 700) return { name: "Rot (Red)", info: "Ligaspieler / Semi-Profi (700–849 Pkt.)", color: "#ff5a5f", border: "#ff5a5f" };
+    if (score >= 600) return { name: "Blau (Blue)", info: "Erfahrener Kneipenspieler (600–699 Pkt.)", color: "#4aa3ff", border: "#4aa3ff" };
+    if (score >= 450) return { name: "Grün (Green)", info: "Solider Gelegenheitsspieler (450–599 Pkt.)", color: "#38d27c", border: "#38d27c" };
+    if (score >= 300) return { name: "Gelb (Yellow)", info: "Fortgeschrittener Einsteiger (300–449 Pkt.)", color: "#ffd23f", border: "#ffd23f" };
+    if (score >= 150) return { name: "Lila (Purple)", info: "Anfänger mit Grundkenntnissen (150–299 Pkt.)", color: "#b06cff", border: "#b06cff" };
+    return { name: "Weiß (White)", info: "Einsteiger (0–149 Pkt.)", color: "#e7e2d6", border: "#e7e2d6" };
 }
 
 // ==========================================
@@ -446,7 +446,7 @@ function finishJDCSession() {
     const resultText = document.getElementById("modalResultText");
     if (resultText) {
         resultText.innerHTML = `
-            Gesamtscore: <b style="color:#00ffa2; font-size: 22px;">${stats.totalScore} Punkte</b><br>
+            Gesamtscore: <b style="color:#38d27c; font-size: 22px;">${stats.totalScore} Punkte</b><br>
             Shirt-Stufe: <b style="color:${stats.shirt.border};">${stats.shirt.name}</b><br><br>
             Teil 1: ${stats.part1} | Teil 2: ${stats.part2} | Teil 3: ${stats.part3}
         `;

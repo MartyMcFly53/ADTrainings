@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>X01 Match Statistik</title>
+  <link rel="stylesheet" href="x01.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <h1>X01 STATISTIK</h1>
+      <p class="subtitle">501 LEISTUNGSANALYSE (10 / 100 / 1000 LEGS) &amp; MATCH-CHRONIK</p>
+
+      <div class="header-actions">
+        <a href="x01.html" class="hdr-btn">Zurück zu X01</a>
+        <button class="hdr-btn" onclick="clearX01Stats()">Chronik löschen</button>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <!-- 501 Leistungs-Dashboard (ausschließlich 501 Spiele!) -->
+    <section class="card" id="dashboard501">
+      <div class="sec-label" style="text-align: center; color: var(--accent-gold); margin-bottom: 12px;">
+        501 LEISTUNGS-ÜBERSICHT (NUR 501-LEGS WERDEN GEWERTET)
+      </div>
+
+      <div class="filter-tabs">
+        <button type="button" class="filter-tab" data-limit="10" onclick="setLegWindow(10, this)">Letzte 10 Legs</button>
+        <button type="button" class="filter-tab active" data-limit="100" onclick="setLegWindow(100, this)">Letzte 100 Legs</button>
+        <button type="button" class="filter-tab" data-limit="1000" onclick="setLegWindow(1000, this)">Letzte 1000 Legs</button>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid501"></div>
+    </section>
+
+    <div class="sec-label" style="margin-bottom: 10px;">GESPIELTE MATCHES &amp; SOLO-SESSIONS (ALLE VARIANTEN)</div>
+    <div id="matchHistoryList"></div>
+
+  </div>
+
+  <script>
+    let all501Legs = [];
+    let currentLimit = 100;
+
+    window.onload = () => {
+      const legHistory = JSON.parse(localStorage.getItem("x01LegHistory") || "[]");
+      // Strikt nur 501-Legs für die obere Übersicht filtern
+      all501Legs = legHistory.filter(l => Number(l.startPoints) === 501);
+
+      render501Dashboard(currentLimit);
+      renderMatchList();
+    };
+
+    function setLegWindow(limit, btn) {
+      currentLimit = limit;
+      document.querySelectorAll(".filter-tab").forEach(t => t.classList.remove("active"));
+      btn.classList.add("active");
+      render501Dashboard(limit);
+    }
+
+    function render501Dashboard(limit) {
+      const grid = document.getElementById("kpiGrid501");
+      const total501LegsAllTime = all501Legs.length;
+      const total180sAllTime = all501Legs.reduce((s, l) => s + (l.count180 || 0), 0);
+
+      if (total501LegsAllTime === 0) {
+        grid.innerHTML = `
+          <div class="kpi-card" style="grid-column: 1 / -1;">
+            <div class="kpi-title">NOCH KEINE 501-DATEN VORHANDEN</div>
+            <div style="font-size: 14px; color: var(--cream-dim); margin-top: 6px;">
+              Spiele dein erstes 501-Leg (Solo oder gegen Bot) – alle Kennzahlen erscheinen automatisch hier.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // Die letzten N 501-Legs auswählen
+      const slice = all501Legs.slice(-limit);
+
+      const sumPoints = slice.reduce((s, l) => s + (l.userPoints || 0), 0);
+      const sumDarts = slice.reduce((s, l) => s + (l.userDarts || 0), 0);
+      const avg3Dart = sumDarts > 0 ? ((sumPoints / sumDarts) * 3).toFixed(1) : "0.0";
+
+      // First-9-Average
+      const sumF9Pts = slice.reduce((s, l) => s + (l.first9Points || 0), 0);
+      const sumF9Darts = slice.reduce((s, l) => s + (l.first9Darts || 0), 0);
+      const avgFirst9 = sumF9Darts > 0 ? ((sumF9Pts / sumF9Darts) * 3).toFixed(1) : avg3Dart;
+
+      // Siegquote (nur Legs gegen Bot/Ghost zählen für Sieg/Niederlage)
+      const vsBotLegs = slice.filter(l => !l.isSolo && l.won !== null);
+      const wonLegs = vsBotLegs.filter(l => l.won === true).length;
+      const winRate = vsBotLegs.length > 0 ? ((wonLegs / vsBotLegs.length) * 100).toFixed(1) + "%" : "-";
+
+      // Checkout-Quote (erfolgreiche Checkouts / Darts auf Doppel)
+      const checkoutsHit = slice.reduce((s, l) => s + (l.checkoutHit || 0), 0);
+      const doubleAttempts = slice.reduce((s, l) => s + (l.doubleAttempts || 0), 0);
+      const checkoutRate = doubleAttempts > 0 ? ((checkoutsHit / doubleAttempts) * 100).toFixed(1) + "%" : "0.0%";
+
+      // Bestes Leg (wenigste Darts bei eigenem Checkout)
+      const wonDartsArr = slice.filter(l => l.checkedOut && l.userDarts > 0).map(l => l.userDarts);
+      const bestLegDarts = wonDartsArr.length > 0 ? `${Math.min(...wonDartsArr)} Darts` : "-";
+
+      // Höchstes Finish
+      const checksArr = slice.map(l => l.checkoutValue || 0);
+      const highestCheck = Math.max(0, ...checksArr);
+
+      // 100+ und 140+ im Zeitraum
+      const count100 = slice.reduce((s, l) => s + (l.count100Plus || 0), 0);
+      const count140 = slice.reduce((s, l) => s + (l.count140Plus || 0), 0);
+
+      grid.innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-title">3-DART-AVG (Ø ${slice.length} LEGS)</div>
+          <div class="kpi-val" style="color: var(--accent-gold);">${avg3Dart}</div>
+          <div class="kpi-sub">First-9 Avg: ${avgFirst9}</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-title">SIEGQUOTE (VS BOT)</div>
+          <div class="kpi-val" style="color: var(--accent-green-bright);">${winRate}</div>
+          <div class="kpi-sub">${wonLegs} von ${vsBotLegs.length} Duell-Legs</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-title">CHECKOUT-QUOTE</div>
+          <div class="kpi-val" style="color: #8ec5ff;">${checkoutRate}</div>
+          <div class="kpi-sub">${checkoutsHit} Checks / ${doubleAttempts} Versuche</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-title">GESAMT 180ER (501)</div>
+          <div class="kpi-val" style="color: var(--accent-red);">${total180sAllTime}</div>
+          <div class="kpi-sub">100+: ${count100} • 140+: ${count140}</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-title">GESAMT GESPIELTE 501-LEGS</div>
+          <div class="kpi-val">${total501LegsAllTime}</div>
+          <div class="kpi-sub">Auswahl: letzte ${slice.length} Legs</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-title">BESTES LEG / HIGH FINISH</div>
+          <div class="kpi-val" style="font-size: 21px;">${bestLegDarts}</div>
+          <div class="kpi-sub">Höchstes Finish: ${highestCheck > 0 ? highestCheck : "-"}</div>
+        </div>
+      `;
+    }
+
+    function renderMatchList() {
+      const list = document.getElementById("matchHistoryList");
+      const history = JSON.parse(localStorage.getItem("x01MatchHistory") || "[]");
+
+      if (history.length === 0) {
+        list.innerHTML = "<div class='card' style='color: var(--cream-dim);'>Noch keine abgeschlossenen X01-Matches gespeichert.</div>";
+        return;
+      }
+
+      const reversed = [...history].reverse();
+      reversed.forEach(g => {
+        const row = document.createElement("div");
+        const statusClass = g.isSolo ? "solo" : (g.won ? "win" : "loss");
+        const outcomeLabel = g.isSolo ? "SOLO" : (g.won ? "SIEG" : "NIEDERLAGE");
+
+        row.className = "stat-row " + statusClass;
+        row.innerHTML = `
+          <div>
+            <div style="font-size: 12px; color: var(--cream-dim); margin-bottom: 4px;">
+              ${g.date} • ${g.startPoints} (${g.inOutMode.replaceAll("_", " ").toUpperCase()})
+            </div>
+            <div style="font-size: 18px; font-weight: 700; color: var(--cream);">
+              ${outcomeLabel} (${g.resultText}) • ${g.opponent}
+            </div>
+            <div style="font-size: 13px; color: var(--cream-dim); margin-top: 4px;">
+              Checkout-Quote: ${Number(g.checkoutPct || 0).toFixed(1)}% • 100+: ${g.count100Plus || 0} • 140+: ${g.count140Plus || 0} • 180er: ${g.count180 || 0} • Bester Check: ${g.bestCheckout || "-"}
+            </div>
+          </div>
+
+          <div style="text-align: right;">
+            <div style="font-size: 11px; color: var(--cream-dim); text-transform: uppercase;">Dein 3-Dart-Avg</div>
+            <div style="font-size: 26px; font-weight: 700; color: var(--accent-gold);">${Number(g.userAvg || 0).toFixed(1)}</div>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function clearX01Stats() {
+      if (confirm("Wirklich alle gespeicherten X01-Matches und 501-Leg-Statistiken löschen?")) {
+        localStorage.removeItem("x01MatchHistory");
+        localStorage.removeItem("x01LegHistory");
+        location.reload();
+      }
+    }
+  </script>
+</body>
+</html>

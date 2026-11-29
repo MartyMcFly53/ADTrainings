@@ -1,0 +1,56 @@
+/* ==========================================
+   30 DARTS FX – Dart-Fortschritt und Animationen (nach thirtydarts.css laden)
+========================================== */
+#fxCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1200; }
+
+/* Dart-Grafik */
+.dart-svg .cell { fill: #12151a; stroke: #000; stroke-width: .8; }
+.dart-svg .cell.on { fill: var(--c); stroke: rgba(255,255,255,.35); filter: drop-shadow(0 0 3px var(--c)); }
+.dart-svg .tick { stroke: rgba(243,234,216,.45); stroke-width: 1.4; }
+.dart-svg .lbl { font: 600 13px 'Chakra Petch', sans-serif; fill: #a9a290; text-anchor: middle; }
+.dart-svg .lbl.on { fill: #f3ead8; }
+#dartBody { transform: translateX(calc(var(--p, 0) * 36px)); transition: transform .6s cubic-bezier(.2,.9,.3,1.25); }
+#dartBody.hot .barrel-glow { opacity: 1; }
+.barrel-glow { opacity: 0; transition: opacity .5s; }
+.dart-svg .tgt { transform-box: fill-box; transform-origin: center; }
+.dart-svg .logo-ring { fill: #f3ead8; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .module-header h1 { animation: fxTitle .9s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes fxTitle { from { opacity: 0; letter-spacing: 18px; } }
+  #startScreen, #gameInterface > .board-card { animation: fxRise .55s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes fxRise { from { opacity: 0; transform: translateY(16px); } }
+  .status-takeout::before { animation: fxBlink 1s ease-in-out infinite; } @keyframes fxBlink { 50% { opacity: .25; } }
+  .modal-bg.open .modal-card { animation: fxPop .35s cubic-bezier(.3,1.4,.5,1); } @keyframes fxPop { from { opacity: 0; transform: scale(.9) translateY(10px); } }
+
+  /* Zellen */
+  .dart-svg .cell { transition: fill .2s; transform-box: fill-box; transform-origin: center; }
+  .dart-svg .cell.pop { animation: fxCell .6s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes fxCell { 0% { transform: scale(.2); opacity: .3; } 45% { transform: scale(1.7, 1.25); filter: drop-shadow(0 0 12px #fff) brightness(1.6); } 100% { transform: none; } }
+  .dart-svg .cell.drain { animation: fxDrain .55s ease both; animation-delay: var(--d, 0ms); }
+  @keyframes fxDrain { 0% { fill: var(--c); filter: drop-shadow(0 0 4px var(--c)); } 35% { fill: #ff4d4d; filter: drop-shadow(0 0 9px #ff2d2d); } 100% { fill: #12151a; filter: none; } }
+  .dart-svg .cell.shine { animation: fxShine .9s ease both; animation-delay: var(--d, 0ms); }
+  @keyframes fxShine { 0%,100% { filter: drop-shadow(0 0 4px var(--c)); } 40% { fill: #fff3c4; filter: drop-shadow(0 0 14px #ffd86b) brightness(1.5); transform: scale(1.3); } }
+
+  /* Dart */
+  #dartBody.kick { animation: fxKick .35s ease; } @keyframes fxKick { 40% { transform: translateX(calc(var(--p, 0) * 36px + 9px)); } }
+  #dartBody.hot { animation: fxHot 1.4s ease-in-out infinite; } @keyframes fxHot { 50% { filter: drop-shadow(0 0 12px rgba(255,194,61,.65)); } }
+  .dart-svg .flight { transform-box: fill-box; transform-origin: 100% 50%; }
+  .dart-svg .flight.wob { animation: fxWob .6s ease; } @keyframes fxWob { 20% { transform: rotate(-4deg); } 45% { transform: rotate(3deg); } 70% { transform: rotate(-1.5deg); } }
+  .dart-svg .flight.shake { animation: fxShakeF .5s ease; } @keyframes fxShakeF { 15%,55% { transform: translate(-6px, 3px) rotate(-5deg); } 35%,75% { transform: translate(5px, -3px) rotate(4deg); } }
+  .dart-svg .wind line { stroke: rgba(243,234,216,.7); stroke-width: 2.2; stroke-linecap: round; opacity: 0; }
+  .dart-svg .wind.go line { animation: fxWind .5s ease-out; } .dart-svg .wind.go line:nth-child(2) { animation-delay: .05s; } .dart-svg .wind.go line:nth-child(3) { animation-delay: .1s; }
+  @keyframes fxWind { 0% { opacity: .9; transform: translateX(26px); } 100% { opacity: 0; transform: translateX(-30px); } }
+  .dart-svg .tgt.hit { animation: fxTgt .6s ease; } @keyframes fxTgt { 30% { transform: scale(1.14); filter: drop-shadow(0 0 18px rgba(255,194,61,.9)); } }
+  #dartBody.launch { animation: fxLaunch .55s cubic-bezier(.5,0,.3,1) forwards; } @keyframes fxLaunch { 0% { transform: translateX(calc(var(--p, 1) * 36px)); } 35% { transform: translateX(calc(var(--p, 1) * 36px - 14px)); } 100% { transform: translateX(calc(var(--p, 1) * 36px + 44px)); } }
+
+  .fx-toast { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); z-index: 4; pointer-events: none; font-size: 30px; font-weight: 700; letter-spacing: 3px; color: var(--gold); text-shadow: 0 0 22px rgba(255,194,61,.7), 0 3px 0 rgba(0,0,0,.5); white-space: nowrap; animation: fxToast 1.5s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes fxToast { 0% { opacity: 0; transform: translate(-50%, 16px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 35% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -18px); } }
+  .stat-num.fx-bump { animation: fxBump .35s ease; display: inline-block; } @keyframes fxBump { 40% { transform: scale(1.15); } }
+  .fx-banner { position: fixed; inset: 0; z-index: 1150; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(13,16,15,.2), rgba(0,0,0,.78)); animation: fxBan 3.4s ease forwards; }
+  .fx-banner b { font-size: clamp(64px, 15vw, 180px); font-weight: 700; line-height: 1; letter-spacing: 6px; color: var(--cream); text-shadow: 0 0 40px rgba(255,194,61,.7), 0 8px 0 rgba(0,0,0,.5); animation: fxSlam .7s cubic-bezier(.2,1.4,.4,1) both; }
+  .fx-banner span { margin-top: 12px; font-size: 20px; letter-spacing: 7px; color: var(--gold); }
+  @keyframes fxBan { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes fxSlam { 0% { transform: scale(3.2); opacity: 0; filter: blur(12px); } 60% { opacity: 1; filter: none; } 100% { transform: scale(1); } }
+  .rank-item { animation: fxRise .45s ease both; }
+}

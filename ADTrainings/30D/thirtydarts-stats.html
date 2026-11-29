@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>30 Darts Challenge – Bestenliste</title>
   <link rel="stylesheet" href="thirtydarts.css">
+  <link rel="stylesheet" href="thirtydarts-fx.css">
 </head>
 <body>
   <div class="app">
 
     <header class="module-header">
       <h1>BESTENLISTE</h1>
-      <p class="subtitle">Nur erfolgreiche 30-Dart-Serien – Datum &amp; Segment</p>
-
+      <p class="subtitle">Nur erfolgreiche 30-Dart-Serien – sortiert nach den wenigsten Darts</p>
       <div class="header-actions">
         <a href="thirtydarts.html" class="hdr-btn">Zur Challenge</a>
         <button class="hdr-btn" onclick="clearThirtyStats()">Liste leeren</button>
@@ -20,8 +20,14 @@
       </div>
     </header>
 
-    <div id="leaderboard"></div>
+    <div class="kpi-grid">
+      <div class="kpi"><small>Geschafft</small><b id="kDone">0</b></div>
+      <div class="kpi"><small>Wenigste Darts</small><b id="kBest">-</b></div>
+      <div class="kpi"><small>Ø Versuche</small><b id="kTries">-</b></div>
+      <div class="kpi"><small>Segmente</small><b id="kSegs">0</b></div>
+    </div>
 
+    <div id="leaderboard"></div>
   </div>
 
   <script>
@@ -29,35 +35,35 @@
       const box = document.getElementById("leaderboard");
       const raw = JSON.parse(localStorage.getItem("thirtyDartsHistory") || "[]");
       // Sicherheitsfilter: nur echte 30er-Serien aufnehmen
-      const completed = raw.filter(item => (item.bestStreak || 0) >= 30);
+      const completed = raw.filter(item => (item.bestStreak || 0) >= 30)
+        .sort((a, b) => (a.totalDarts || 1e9) - (b.totalDarts || 1e9) || (a.timestamp || 0) - (b.timestamp || 0));
 
       if (completed.length === 0) {
         box.innerHTML = "<div class='board-card' style='color: var(--cream-muted);'>Noch kein 30er-Lauf abgeschlossen. Sobald du 30 Treffer in Folge schaffst, erscheinst du hier.</div>";
         return;
       }
 
+      const withDarts = completed.filter(i => i.totalDarts), withTries = completed.filter(i => i.attempts);
+      document.getElementById("kDone").textContent = completed.length;
+      document.getElementById("kBest").textContent = withDarts.length ? withDarts[0].totalDarts : "-";
+      document.getElementById("kTries").textContent = withTries.length ? (withTries.reduce((s, i) => s + i.attempts, 0) / withTries.length).toFixed(1) : "-";
+      document.getElementById("kSegs").textContent = new Set(completed.map(i => i.target)).size;
+
       completed.forEach((item, idx) => {
         const row = document.createElement("div");
         row.className = "rank-item" + (idx === 0 ? " top-one" : "");
+        row.style.animationDelay = Math.min(idx, 8) * 0.05 + "s";
         row.innerHTML = `
-          <div>
-            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">#${idx + 1} • Datum</div>
-            <div style="font-size: 18px; font-weight: 700; color: var(--cream);">${item.date}</div>
-          </div>
-          <div style="text-align: right;">
-            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">Segment</div>
-            <div style="font-size: 22px; font-weight: 700; color: #5fd38d;">${item.target}</div>
-          </div>
-        `;
+          <div class="rank-no">#${idx + 1}</div>
+          <div><div class="rank-date">${item.date}</div><div class="rank-meta">${item.attempts ? item.attempts + " Versuche" : ""}</div></div>
+          <div class="seg-pill">${item.target}</div>
+          <div class="rank-darts">${item.totalDarts || "-"}<small>DARTS</small></div>`;
         box.appendChild(row);
       });
     };
 
     function clearThirtyStats() {
-      if (confirm("Bestenliste der 30-Darts-Challenge wirklich löschen?")) {
-        localStorage.removeItem("thirtyDartsHistory");
-        location.reload();
-      }
+      if (confirm("Bestenliste der 30-Darts-Challenge wirklich löschen?")) { localStorage.removeItem("thirtyDartsHistory"); location.reload(); }
     }
   </script>
 </body>

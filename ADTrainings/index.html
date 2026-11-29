@@ -1,256 +1,566 @@
 <!DOCTYPE html>
 <html lang="de">
-    
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dart Training Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-        body { background-color: #0b0f19; color: #e2e8f0; min-height: 100vh; padding: 30px 20px; display: flex; flex-direction: column; align-items: center; }
-        header { width: 100%; max-width: 960px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; background: #131926; border: 1px solid rgba(255, 255, 255, 0.08); padding: 18px 26px; border-radius: 16px; }
-        .logo-area { display: flex; align-items: center; gap: 18px; }
-        .club-logo { height: 56px; max-width: 160px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.35)); }
-        .hub-title h1 { font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: 1px; }
-        .hub-title p { font-size: 13px; color: #8ca1b3; }
-        #configIpBtn { height: 40px; padding: 0 18px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; background: #192233; color: #cbd5e1; border: 1px solid rgba(255, 255, 255, 0.2); transition: 0.2s; }
-        #configIpBtn:hover { border-color: #00e5ff; color: #00e5ff; }
-        .modules-grid { width: 100%; max-width: 960px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
-        .module-card { background: #131926; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 28px 22px; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; transition: 0.25s ease; }
-        .module-card:hover { transform: translateY(-4px); border-color: #00e5ff; box-shadow: 0 10px 30px rgba(0, 229, 255, 0.15); }
-        .module-card h2 { font-size: 20px; font-weight: 800; margin-bottom: 10px; }
-        .module-card.power h2 { color: #00ffa2; }
-        .module-card.checkout h2 { color: #00e5ff; }
-        .module-card.drill h2 { color: #ff6565; }
-        .module-card.segment h2 { color: #ffc107; }
-        .module-card p { font-size: 13px; color: #8ca1b3; line-height: 1.5; margin-bottom: 22px; }
-        .module-action { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
-        .flash-message { display: none; position: fixed; top: 24px; left: 50%; transform: translateX(-50%); background: #00e5ff; color: #0b0f19; font-weight: 800; padding: 12px 26px; border-radius: 999px; box-shadow: 0 0 25px rgba(0, 229, 255, 0.6); z-index: 999; }
+        :root {
+            --bg-dark: #0e1013;
+            --panel: #16191e;
+            --panel-elev: #1e2229;
+            --cream: #f4ecdc;
+            --cream-dim: #a89f8e;
+            --accent-green: #1e824c;
+            --accent-green-bright: #4cd987;
+            --accent-red: #c92a2a;
+            --accent-gold: #e0a82e;
+            --border: #2c313a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Chakra Petch', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image:
+                radial-gradient(circle at 20% 0%, rgba(30, 130, 76, 0.14), transparent 50%),
+                radial-gradient(circle at 80% 0%, rgba(201, 42, 42, 0.12), transparent 50%);
+            color: var(--cream);
+            min-height: 100vh;
+            padding: 28px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* ---------- Login-Screen mit großem Logo ---------- */
+        #login-screen {
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(circle at 50% 25%, rgba(30, 130, 76, 0.16), transparent 55%),
+                var(--bg-dark);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            padding: 24px;
+            text-align: center;
+        }
+
+        .login-logo {
+            height: 132px;
+            max-width: 280px;
+            object-fit: contain;
+            margin-bottom: 18px;
+            filter: drop-shadow(0 0 18px rgba(244, 236, 220, 0.22));
+        }
+
+        .login-title {
+            font-family: 'Cinzel', serif;
+            font-size: clamp(26px, 4.5vw, 36px);
+            font-weight: 900;
+            letter-spacing: 3px;
+            color: var(--cream);
+            margin-bottom: 22px;
+        }
+
+        .login-input {
+            width: 270px;
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 15px;
+            text-align: center;
+            background: var(--panel-elev);
+            color: var(--cream);
+            outline: none;
+        }
+
+        .login-input:focus {
+            border-color: var(--accent-green-bright);
+        }
+
+        .login-btn {
+            margin-top: 12px;
+            padding: 12px 26px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 14px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            background: var(--accent-red);
+            color: var(--cream);
+            transition: 0.18s ease;
+        }
+
+        .login-btn:hover {
+            background: #de3535;
+        }
+
+        /* ---------- Haupt-Container ---------- */
+        #app {
+            width: 100%;
+            max-width: 1060px;
+        }
+
+        header {
+            width: 100%;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 18px;
+            align-items: center;
+            margin-bottom: 28px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            padding: 18px 24px;
+            border-radius: 10px;
+        }
+
+        @media (max-width: 860px) {
+            header {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+            .logo-area {
+                justify-content: center;
+            }
+            .header-right {
+                justify-content: center;
+            }
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .club-logo {
+            height: 56px;
+            max-width: 150px;
+            object-fit: contain;
+            filter: drop-shadow(0 0 8px rgba(244, 236, 220, 0.2));
+        }
+
+        .hub-title h1 {
+            font-family: 'Cinzel', serif;
+            font-size: 24px;
+            font-weight: 900;
+            color: var(--cream);
+            letter-spacing: 2px;
+        }
+
+        .hub-title p {
+            font-size: 13px;
+            color: var(--cream-dim);
+        }
+
+        /* 501-Übersichtskachel oben rechts neben dem Titel */
+        .top-501-box {
+            background: var(--panel-elev);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--accent-gold);
+            border-radius: 8px;
+            padding: 10px 14px;
+            text-align: left;
+        }
+
+        .top-501-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            color: var(--accent-gold);
+            margin-bottom: 6px;
+        }
+
+        .top-501-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .top-stat-item span {
+            display: block;
+            font-size: 10px;
+            color: var(--cream-dim);
+            text-transform: uppercase;
+        }
+
+        .top-stat-item strong {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--cream);
+        }
+
+        .top-stat-item strong.avg-val { color: var(--accent-gold); }
+        .top-stat-item strong.win-val { color: var(--accent-green-bright); }
+        .top-stat-item strong.co-val { color: #8ec5ff; }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #configIpBtn {
+            height: 40px;
+            padding: 0 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            background: var(--panel-elev);
+            color: var(--cream);
+            border: 1px solid var(--border);
+            transition: 0.18s;
+        }
+
+        #configIpBtn:hover {
+            border-color: var(--cream);
+            background: #282d36;
+        }
+
+        /* ---------- Modul-Kacheln ---------- */
+        .modules-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 18px;
+        }
+
+        .module-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 24px 20px;
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: 0.2s ease;
+        }
+
+        .module-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--accent-green-bright);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        }
+
+        .module-card.x01-featured {
+            border-color: var(--accent-gold);
+            background: linear-gradient(180deg, #1b1f26, var(--panel));
+        }
+
+        .module-card h2 {
+            font-size: 19px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .module-card.x01-featured h2 { color: var(--accent-gold); }
+        .module-card.power h2 { color: var(--accent-green-bright); }
+        .module-card.checkout h2 { color: #8ec5ff; }
+        .module-card.drill h2 { color: #ff8585; }
+        .module-card.segment h2 { color: var(--accent-gold); }
+
+        .module-card p {
+            font-size: 13px;
+            color: var(--cream-dim);
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .module-action {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .info-panel {
+            width: 100%;
+            margin-top: 24px;
+            padding: 18px 22px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--cream-dim);
+            font-size: 13px;
+            line-height: 1.65;
+        }
+
+        .info-panel.privacy {
+            max-width: 740px;
+            margin-left: auto;
+            margin-right: auto;
+            text-align: center;
+        }
+
+        .info-panel strong {
+            color: var(--cream);
+        }
+
+        .flash-message {
+            display: none;
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--accent-green);
+            color: var(--cream);
+            border: 1px solid var(--accent-green-bright);
+            font-weight: 700;
+            padding: 11px 24px;
+            border-radius: 6px;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+            z-index: 999;
+        }
     </style>
 </head>
 
-
 <body>
 
-    <div id="login-screen" style="
-position:fixed;
-inset:0;
-background:#0b0f19;
-display:flex;
-flex-direction:column;
-justify-content:center;
-align-items:center;
-z-index:9999;
-">
-    <h1 style="color:#fff;margin-bottom:20px;">Dart Training Hub</h1>
+    <!-- Login-Bildschirm mit vergrößertem Logo über dem Passwortfeld -->
+    <div id="login-screen">
+        <img src="cowtails-logo-vectorize.svg" alt="Cowtails Logo" class="login-logo" onerror="this.style.display='none'">
+        <h1 class="login-title">Dart Training Hub</h1>
 
-    <input
-        type="password"
-        id="password"
-        placeholder="Passwort eingeben"
-        style="
-            width:250px;
-            padding:12px;
-            border:none;
-            border-radius:8px;
-            font-size:16px;
-            text-align:center;
-        "
-    >
+        <input
+            type="password"
+            id="password"
+            class="login-input"
+            placeholder="Passwort eingeben"
+        >
 
-    <button
-        onclick="login()"
-        style="
-            margin-top:12px;
-            padding:12px 20px;
-            border:none;
-            border-radius:8px;
-            cursor:pointer;
-            font-weight:bold;
-        "
-    >
-        Anmelden
-    </button>
-    <script>
-document.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("password").addEventListener("keydown", e => {
-        if (e.key === "Enter") login();
-    });
-});
-</script>
-</div>
+        <button class="login-btn" onclick="login()">Anmelden</button>
+    </div>
 
-<div id="app" style="display:none;">
-    <header>
-        <div class="logo-area">
-            <img src="cowtails-logo-vectorize.svg" alt="Cowtails Logo" class="club-logo" onerror="this.style.display='none'">
-            <div class="hub-title">
-                <h1>Dart Training Hub</h1>
-                <p>by MartyMcFly53</p>
+    <div id="app" style="display: none;">
+        <header>
+            <div class="logo-area">
+                <img src="cowtails-logo-vectorize.svg" alt="Cowtails Logo" class="club-logo" onerror="this.style.display='none'">
+                <div class="hub-title">
+                    <h1>Dart Training Hub</h1>
+                    <p>by MartyMcFly53</p>
+                </div>
             </div>
+
+            <!-- 501-Leistungsübersicht oben rechts neben dem Titel -->
+            <div class="top-501-box" id="header501Summary">
+                <div class="top-501-label">501 Übersicht (Letzte 100 Legs)</div>
+                <div class="top-501-stats">
+                    <div class="top-stat-item">
+                        <span>3-Dart AVG</span>
+                        <strong class="avg-val" id="hub501Avg">-</strong>
+                    </div>
+                    <div class="top-stat-item">
+                        <span>Siegquote</span>
+                        <strong class="win-val" id="hub501Win">-</strong>
+                    </div>
+                    <div class="top-stat-item">
+                        <span>Checkout</span>
+                        <strong class="co-val" id="hub501Co">-</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="header-right">
+                <button id="configIpBtn" onclick="changeBoardIp()">⚙️ Board IP</button>
+            </div>
+        </header>
+
+        <div class="modules-grid">
+            <!-- Erste Kachel: X01 -->
+            <a href="x01/x01.html" class="module-card x01-featured">
+                <div>
+                    <h2>X01</h2>
+                    <p>121 bis 2001 mit Single, Double In, Double Out &amp; Kombi, Legs/Sets, Bull-Off, Bot (30–100) und Ghost-Bot.</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-gold);">Match starten →</div>
+            </a>
+
+            <a href="powerscoring/power.html" class="module-card power">
+                <div>
+                    <h2>Power Scoring</h2>
+                    <p>10 Aufnahmen à 3 Darts inkl. Bestenliste.</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-green-bright);">Modul starten →</div>
+            </a>
+
+            <a href="121/121.html" class="module-card checkout">
+                <div>
+                    <h2>121 Checkout Solo</h2>
+                    <p>20 Legs von 121 herunterspielen. Trainiere High-Checkouts, Doppel-Quoten und Wege.</p>
+                </div>
+                <div class="module-action" style="color: #8ec5ff;">Modul starten →</div>
+            </a>
+
+            <a href="A1DRILL/a1.html" class="module-card drill">
+                <div>
+                    <h2>A1 Drill</h2>
+                    <p>Trainingsroutine 15 bis Bull.</p>
+                </div>
+                <div class="module-action" style="color: #ff8585;">Modul starten →</div>
+            </a>
+
+            <a href="V1.5 winmau update/index.html" class="module-card segment">
+                <div>
+                    <h2>Segmenttraining</h2>
+                    <p>Gezieltes Wurftraining auf frei wählbare Zahlen mit Trefferquote.</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-gold);">Modul starten →</div>
+            </a>
+
+            <a href="Catch40/catch40.html" class="module-card power">
+                <div>
+                    <h2>Catch 40</h2>
+                    <p>Alle Checkouts von 61 bis 100 in maximal 6 Darts spielen. Trainiere präzise 2- und 3-Dart-Finishes.</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-green-bright);">Modul starten →</div>
+            </a>
+
+            <a href="JDC/jdc.html" class="module-card checkout">
+                <div>
+                    <h2>JDC Challenge</h2>
+                    <p>Das offizielle Jugend-Training: Shanghai 10–15, Doubles 1–20 + Bull und Shanghai 15–20 inkl. Shirt-Stufen.</p>
+                </div>
+                <div class="module-action" style="color: #8ec5ff;">Modul starten →</div>
+            </a>
+
+            <a href="castle/castle.html" class="module-card drill">
+                <div>
+                    <h2>Castle Builder Challenge</h2>
+                    <p>Baue deine Burg in 100 Darts (Steine, Türme, Mauern) und überstehe im epischen Finale die Belagerung!</p>
+                </div>
+                <div class="module-action" style="color: #ff8585;">Burg bauen →</div>
+            </a>
+
+            <a href="RocketMission/rocket.html" class="module-card checkout">
+                <div>
+                    <h2>Mars Mission Challenge</h2>
+                    <p>Präzisions-Training auf das Bullseye. Tanke Treibstoff, meide Weltraumschrott und fliege live bis zum Mars!</p>
+                </div>
+                <div class="module-action" style="color: #8ec5ff;">Rakete starten →</div>
+            </a>
+
+            <a href="BETA/power/power.html" class="module-card power">
+                <div>
+                    <h2>Powerscoring (BETA)</h2>
+                    <p>10 Aufnahmen à 3 Darts inkl. Bestenliste.</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-green-bright);">Modul starten →</div>
+            </a>
+
+            <a href="BETA/segment/segmenttraining.html" class="module-card checkout">
+                <div>
+                    <h2>Segmenttraining (BETA)</h2>
+                    <p>Gezieltes Wurftraining auf frei wählbare Zahlen mit Trefferquote.</p>
+                </div>
+                <div class="module-action" style="color: #8ec5ff;">Modul starten →</div>
+            </a>
+
+            <a href="30D/thirtydarts.html" class="module-card drill">
+                <div>
+                    <h2>30 Darts Challenge (BETA)</h2>
+                    <p>Triff 30 Darts in Folge auf ein gewähltes Segment – jeder Fehlwurf setzt die Serie wieder auf 0.</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-green-bright);">Challenge starten →</div>
+            </a>
         </div>
-        <button id="configIpBtn" onclick="changeBoardIp()">⚙️ Board IP konfigurieren</button>
-    </header>
 
-    <div class="modules-grid">
-        <a href="powerscoring/power.html" class="module-card power">
-            <div>
-                <h2>Power Scoring</h2>
-                <p>10 Aufnahmen à 3 Darts inkl. Bestenliste.</p>
-            </div>
-            <div class="module-action" style="color: #00ffa2;">Modul starten →</div>
-        </a>
+        <div class="info-panel">
+            <strong>Hinweis zur Nutzung</strong><br><br>
+            Diese Website wird ausschließlich als privates Hobby- und Testprojekt betrieben.
+            Der Zugriff ist nur für ausgewählte Freunde, Vereinskollegen und Tester vorgesehen.<br>
+            Die bereitgestellten Trainingsmodule dienen ausschließlich Trainings- und Testzwecken.
+            Es besteht kein Anspruch auf Verfügbarkeit, Fehlerfreiheit oder dauerhafte Bereitstellung.<br>
+            Bitte den Zugangslink und das Passwort nicht an Dritte weitergeben.
+            Vielen Dank für eure Unterstützung beim Testen!
+        </div>
 
-        <a href="121/121.html" class="module-card checkout">
-            <div>
-                <h2>121 Checkout Solo</h2>
-                <p>20 Legs von 121 herunterspielen. Trainiere High-Checkouts, Doppel-Quoten und Wege.</p>
-            </div>
-            <div class="module-action" style="color: #00e5ff;">Modul starten →</div>
-        </a>
-
-        <a href="A1DRILL/a1.html" class="module-card drill">
-            <div>
-                <h2>A1 Drill</h2>
-                <p>Trainingsroutine 15 bis Bull</p>
-            </div>
-            <div class="module-action" style="color: #ff6565;">Modul starten →</div>
-        </a>
-
-        <a href="V1.5 winmau update/index.html" class="module-card segment">
-            <div>
-                <h2>Segmenttraining</h2>
-                <p>Gezieltes Wurftraining auf frei wählbare Zahlen (z. B. 30 Darts auf 20) mit Trefferquote.</p>
-            </div>
-            <div class="module-action" style="color: #ffc107;">Modul starten →</div>
-        </a>
-
-        <a href="Catch40/catch40.html" class="module-card" style="border-color: rgba(0, 255, 162, 0.3);">
-            <div>
-                <h2 style="color: #00ffa2;">Catch 40</h2>
-                <p>Alle Checkouts von 61 bis 100 in maximal 6 Darts spielen. Trainiere präzise 2- und 3-Dart-Finishes.</p>
-            </div>
-            <div class="module-action" style="color: #00ffa2;">Modul starten →</div>
-        </a>
-
-        <a href="JDC/jdc.html" class="module-card" style="border-color: rgba(0, 229, 255, 0.3);">
-            <div>
-                <h2 style="color: #00e5ff;">JDC Challenge</h2>
-                <p>Das offizielle Jugend-Training: Shanghai 10–15, Doubles 1–20 + Bull und Shanghai 15–20 inkl. Shirt-Stufen.</p>
-            </div>
-            <div class="module-action" style="color: #00e5ff;">Modul starten →</div>
-        </a>
-
-        <a href="castle/castle.html" class="module-card" style="border-color: rgba(255, 101, 101, 0.4);">
-            <div>
-                <h2 style="color: #ff6565;">Castle Builder Challenge</h2>
-                <p>Baue deine Burg in 100 Darts (Steine, Türme, Mauern) und überstehe im epischen Finale die Belagerung!</p>
-            </div>
-            <div class="module-action" style="color: #ff6565;">Burg bauen →</div>
-        </a>
-
-        <a href="RocketMission/rocket.html" class="module-card" style="border-color: rgba(0, 229, 255, 0.4);">
-            <div>
-                <h2 style="color: #00e5ff;">Mars Mission Challenge</h2>
-                <p>Präzisions-Training auf das Bullseye. Tanke Treibstoff, meide Weltraumschrott und fliege live bis zum Mars!</p>
-            </div>
-            <div class="module-action" style="color: #00e5ff;">Rakete starten →</div>
-        </a>
-
-        <a href="BETA/power/power.html" class="module-card" style="border-color: rgba(0, 255, 162, 0.3);">
-            <div>
-                <h2 style="color: #00ffa2;">Powerscoring (BETA)</h2>
-                <p>10 Aufnahmen à 3 Darts inkl. Bestenliste.</p>
-            </div>
-            <div class="module-action" style="color: #00ffa2;">Modul starten →</div>
-        </a>
-
-        <a href="BETA/segment/segmenttraining.html" class="module-card" style="border-color: rgba(0, 229, 255, 0.3);">
-            <div>
-                <h2 style="color: #00e5ff;">Segmenttraining (BETA)</h2>
-                <p>Gezieltes Wurftraining auf frei wählbare Zahlen (z. B. 30 Darts auf 20) mit Trefferquote.</p>
-            </div>
-            <div class="module-action" style="color: #00e5ff;">Modul starten →</div>
-        </a>
-
-        <a href="30D/thirtydarts.html" class="module-card" style="border-color: rgba(200, 40, 41, 0.45);">
-            <div>
-                <h2 style="color: #ff6565;">30 Darts Challenge (BETA)</h2>
-                <p>Triff 30 Darts in Folge auf ein gewähltes Segment – jeder Fehlwurf setzt die Serie wieder auf 0.</p>
-            </div>
-            <div class="module-action" style="color: #5fd38d;">Challenge starten →</div>
-        </a>
-
-        <div style="
-    width:100%;
-    max-width:960px;
-    margin-top:30px;
-    padding:18px 22px;
-    background:#131926;
-    border:1px solid rgba(255,255,255,0.08);
-    border-radius:16px;
-    color:#8ca1b3;
-    font-size:13px;
-    line-height:1.6;
-">
-    <strong style="color:#ffffff;">Hinweis zur Nutzung</strong><br><br>
-
-    Diese Website wird ausschließlich als privates Hobby- und Testprojekt betrieben.
-    Der Zugriff ist nur für ausgewählte Freunde, Vereinskollegen und Tester vorgesehen.
-
-    Die bereitgestellten Trainingsmodule dienen ausschließlich Trainings- und Testzwecken.
-    Es besteht kein Anspruch auf Verfügbarkeit, Fehlerfreiheit oder dauerhafte Bereitstellung.
-
-    Bitte den Zugangslink und das Passwort nicht an Dritte weitergeben.
-    Vielen Dank für eure Unterstützung beim Testen!
-</div>
-<div style="
-    max-width: 700px;
-    margin: 35px auto 0;
-    padding: 18px 24px;
-    background: #131926;
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 16px;
-    text-align: center;
-    color: #8ca1b3;
-    font-size: 13px;
-    line-height: 1.7;
-">
-      <strong style="color:#ffffff;">Datenschutzhinweis</strong><br><br>
-
-    Es werden keine Benutzerkonten angelegt und keine persönlichen Daten aktiv erhoben oder gespeichert.
-    Die eingegebene Board-IP wird ausschließlich lokal im Browser des Nutzers gespeichert (Local Storage) und nicht an Dritte übertragen.
-    Die Verbindung zum AutoDarts-Board erfolgt direkt zwischen Browser und Board.
-</div>
+        <div class="info-panel privacy">
+            <strong>Datenschutzhinweis</strong><br><br>
+            Es werden keine Benutzerkonten angelegt und keine persönlichen Daten aktiv erhoben oder gespeichert.
+            Die eingegebene Board-IP wird ausschließlich lokal im Browser des Nutzers gespeichert (Local Storage) und nicht an Dritte übertragen.
+            Die Verbindung zum AutoDarts-Board erfolgt direkt zwischen Browser und Board.
+        </div>
     </div>
 
     <div id="flashMessage" class="flash-message"></div>
 
     <script>
+        function updateHeader501Stats() {
+            const legHistory = JSON.parse(localStorage.getItem("x01LegHistory") || "[]");
+            const legs501 = legHistory.filter(l => Number(l.startPoints) === 501).slice(-100);
+
+            if (legs501.length === 0) {
+                document.getElementById("hub501Avg").textContent = "-";
+                document.getElementById("hub501Win").textContent = "-";
+                document.getElementById("hub501Co").textContent = "-";
+                return;
+            }
+
+            const sumPts = legs501.reduce((s, l) => s + (l.userPoints || 0), 0);
+            const sumDarts = legs501.reduce((s, l) => s + (l.userDarts || 0), 0);
+            const avg = sumDarts > 0 ? ((sumPts / sumDarts) * 3).toFixed(1) : "0.0";
+
+            const vsBot = legs501.filter(l => !l.isSolo && l.won !== null);
+            const wins = vsBot.filter(l => l.won === true).length;
+            const winRate = vsBot.length > 0 ? ((wins / vsBot.length) * 100).toFixed(1) + "%" : "-";
+
+            const hits = legs501.reduce((s, l) => s + (l.checkoutHit || 0), 0);
+            const attempts = legs501.reduce((s, l) => s + (l.doubleAttempts || 0), 0);
+            const coRate = attempts > 0 ? ((hits / attempts) * 100).toFixed(1) + "%" : "0.0%";
+
+            document.getElementById("hub501Avg").textContent = avg;
+            document.getElementById("hub501Win").textContent = winRate;
+            document.getElementById("hub501Co").textContent = coRate;
+        }
+
         function login() {
-    const password = document.getElementById("password").value;
+            const password = document.getElementById("password").value;
 
-    if (password === "Cowtails2026") {
-        document.getElementById("login-screen").style.display = "none";
-        document.getElementById("app").style.display = "block";
-        sessionStorage.setItem("loggedIn", "true");
-    } else {
-        alert("Falsches Passwort");
-    }
-}
+            if (password === "Cowtails2026") {
+                document.getElementById("login-screen").style.display = "none";
+                document.getElementById("app").style.display = "block";
+                sessionStorage.setItem("loggedIn", "true");
+                updateHeader501Stats();
+            } else {
+                alert("Falsches Passwort");
+            }
+        }
 
-window.addEventListener("load", () => {
-    if (sessionStorage.getItem("loggedIn") === "true") {
-        document.getElementById("login-screen").style.display = "none";
-        document.getElementById("app").style.display = "block";
-    }
-});
+        window.addEventListener("load", () => {
+            if (sessionStorage.getItem("loggedIn") === "true") {
+                document.getElementById("login-screen").style.display = "none";
+                document.getElementById("app").style.display = "block";
+                updateHeader501Stats();
+            }
+        });
 
-document.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("password").addEventListener("keydown", e => {
-        if (e.key === "Enter") login();
-    });
-});
+        document.addEventListener("DOMContentLoaded", () => {
+            const pwInput = document.getElementById("password");
+            if (pwInput) {
+                pwInput.addEventListener("keydown", e => {
+                    if (e.key === "Enter") login();
+                });
+            }
+        });
+
         function changeBoardIp() {
             const currentIp = localStorage.getItem("autodarts_ip") || "192.168.2.91";
             const newIp = prompt("Gib die IP-Adresse deines Autodarts Boardmanagers ein:", currentIp);
@@ -259,6 +569,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 showFlash("IP erfolgreich gespeichert!");
             }
         }
+
         function showFlash(text) {
             const flash = document.getElementById("flashMessage");
             flash.textContent = text;
@@ -269,11 +580,8 @@ document.addEventListener("DOMContentLoaded", () => {
     </script>
 
     <script>
-  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
-</script>
-<script defer src="/_vercel/insights/script.js"></script>
-
+        window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>
-```[cite: 2]
-

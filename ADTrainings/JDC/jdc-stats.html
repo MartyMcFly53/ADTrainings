@@ -2,75 +2,70 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JDC Statistik - Autodarts</title>
   <link rel="stylesheet" href="jdc.css">
+  <link rel="stylesheet" href="jdc-fx.css">
 </head>
-
 <body>
-  <div class="app">
-
-    <!-- Header im einheitlichen Hub-Design -->
+  <div class="stats-wrap">
     <header class="module-header">
-      <h1>JDC STATISTIK</h1>
+      <h1 style="font-size:46px; letter-spacing:6px;">JDC STATISTIK</h1>
       <p class="subtitle">Highscores • Verlauf • JDC Challenge Historie</p>
-
       <div class="header-actions">
         <button class="hdr-btn btn-home" onclick="window.location.href='jdc.html'">Zurück zum Spiel</button>
         <button class="hdr-btn btn-reset" onclick="resetStats()">Statistik löschen</button>
-        <a href="../index.html" class="hdr-btn btn-home">🏠 Startseite</a>
+        <a href="../index.html" class="hdr-btn btn-home">Startseite</a>
       </div>
     </header>
 
-    <!-- Highscore & Verlauf Liste -->
-    <div id="history"></div>
+    <div class="kpi-grid">
+      <div class="kpi"><small>CHALLENGES</small><b id="kGames">0</b></div>
+      <div class="kpi"><small>BESTER SCORE</small><b id="kBest" style="color:var(--green)">-</b></div>
+      <div class="kpi"><small>Ø SCORE</small><b id="kAvg">-</b></div>
+      <div class="kpi"><small>BESTES SHIRT</small><b id="kShirt" style="font-size:26px">-</b></div>
+    </div>
 
+    <div id="history"></div>
   </div>
 
-  <script src="jdc.js"></script>
   <script>
+    const SHIRTS = { "Schwarz": "#1b1d22", "Rot": "#ff5a5f", "Blau": "#4aa3ff", "Grün": "#38d27c", "Gelb": "#ffd23f", "Lila": "#b06cff", "Weiß": "#e7e2d6" };
+    const ORDER = ["Schwarz", "Rot", "Blau", "Grün", "Gelb", "Lila", "Weiß"];
+    const shirtKey = (n) => ORDER.find(k => (n || "").startsWith(k)) || "Weiß";
+    const shirtSvg = (c) => `<svg viewBox="0 0 120 110"><path d="M40 6L22 14 4 36l16 12 10-8v64h60V40l10 8 16-12L98 14 80 6Q60 24 40 6Z" fill="${c}" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linejoin="round"/><path d="M40 6Q60 24 80 6" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="3"/></svg>`;
+
     window.onload = () => {
-        const container = document.getElementById("history");
-        let history = JSON.parse(localStorage.getItem("jdcHistory") || "[]");
+      const container = document.getElementById("history");
+      const history = JSON.parse(localStorage.getItem("jdcHistory") || "[]");
+      if (history.length === 0) { container.innerHTML = "<div class='stat-card' style='color: var(--muted);'>Noch keine JDC Challenge absolviert.</div>"; return; }
 
-        if (history.length === 0) {
-            container.innerHTML = "<div class='stat-card' style='color: #8ca1b3; margin-top: 30px;'>Noch keine JDC Challenge absolviert.</div>";
-            return;
-        }
+      history.sort((a, b) => b.totalScore - a.totalScore);
+      document.getElementById("kGames").textContent = history.length;
+      document.getElementById("kBest").textContent = history[0].totalScore;
+      document.getElementById("kAvg").textContent = Math.round(history.reduce((s, e) => s + e.totalScore, 0) / history.length);
+      const best = ORDER.find(k => history.some(e => shirtKey(e.shirt) === k));
+      const kShirt = document.getElementById("kShirt"); kShirt.textContent = best; kShirt.style.color = best === "Schwarz" ? "var(--cream)" : SHIRTS[best];
 
-        // Sortieren: Höchster Gesamtscore zuerst
-        history.sort((a, b) => b.totalScore - a.totalScore);
-
-        container.innerHTML = "";
-
-        history.forEach((entry, index) => {
-            const div = document.createElement("div");
-            div.className = "stat-card";
-            div.style.cssText = "margin-bottom: 16px; text-align: left; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;";
-
-            div.innerHTML = `
-                <div>
-                    <div style="font-size: 13px; font-weight: 700; color: #00e5ff; margin-bottom: 4px;">#${index + 1} — ${entry.date}</div>
-                    <div style="font-size: 24px; font-weight: 900; color: #ffffff;">${entry.totalScore} Punkte</div>
-                    <div style="font-size: 13px; color: #8ca1b3; margin-top: 6px;">
-                        Teil 1 (S10-15): <b style="color:#cbd5e1;">${entry.part1}</b> • 
-                        Teil 2 (Doubles): <b style="color:#cbd5e1;">${entry.part2}</b> • 
-                        Teil 3 (S15-20): <b style="color:#cbd5e1;">${entry.part3}</b>
-                    </div>
-                </div>
-                <div style="background: rgba(255,255,255,0.04); padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); text-align: right;">
-                    <div style="font-size: 11px; color: #8ca1b3; font-weight: 600;">SHIRT-STUFE</div>
-                    <div style="font-size: 15px; font-weight: 800; color: #00ffa2; margin-top: 2px;">${entry.shirt}</div>
-                </div>
-            `;
-            container.appendChild(div);
-        });
+      container.innerHTML = "";
+      history.forEach((e, i) => {
+        const sk = shirtKey(e.shirt), c = SHIRTS[sk], sum = Math.max(1, e.part1 + e.part2 + e.part3), pc = (v) => (v / sum * 100).toFixed(1) + "%";
+        const div = document.createElement("div"); div.className = "stat-card entry"; div.style.animationDelay = Math.min(i, 8) * 0.05 + "s";
+        if (i === 0) div.style.borderColor = "var(--amber)";
+        div.innerHTML = `
+          <div>
+            <div class="rk">#${i + 1} — ${e.date}</div>
+            <div class="big">${e.totalScore} <span style="font-size:16px; color:var(--muted)">Punkte</span></div>
+            <div class="parts"><i style="width:${pc(e.part1)}"></i><i style="width:${pc(e.part2)}"></i><i style="width:${pc(e.part3)}"></i></div>
+            <div class="parts-txt">Teil 1 (S10–15): <b>${e.part1}</b> • Teil 2 (Doubles): <b>${e.part2}</b> • Teil 3 (S15–20): <b>${e.part3}</b></div>
+          </div>
+          <div class="shirt-chip">${shirtSvg(c)}<div><small>SHIRT-STUFE</small><b style="color:${sk === "Schwarz" ? "var(--cream)" : c}">${e.shirt}</b></div></div>`;
+        container.appendChild(div);
+      });
     };
 
     function resetStats() {
-        if (confirm("Willst du wirklich ALLE JDC Statistikdaten unwiderruflich löschen?")) {
-            localStorage.removeItem("jdcHistory");
-            location.reload();
-        }
+      if (confirm("Willst du wirklich ALLE JDC Statistikdaten unwiderruflich löschen?")) { localStorage.removeItem("jdcHistory"); location.reload(); }
     }
   </script>
 </body>

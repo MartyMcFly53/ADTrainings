@@ -44,8 +44,8 @@ ws.onmessage = (msg) => {
         if (gameState.waitingForTakeout || gameState.awaitingWinTakeout) {
             updateBoardStatus("takeout", true);
 
-            // Doppelte Sicherheit: Board muss 0 Pfeile melden UND Status darf nicht mehr "takeout" sein
-            if (throws.length === 0 && status !== "takeout") {
+            // Aufnahme erst abschließen, wenn das Board physisch leer ist (wie in den anderen Spielen)
+            if (throws.length === 0) {
                 if (gameState.awaitingWinTakeout) {
                     gameState.awaitingWinTakeout = false;
                     gameState.waitingForTakeout = false;
@@ -70,7 +70,7 @@ ws.onmessage = (msg) => {
         updateBoardStatus(status, false);
 
         // 2. Neue Würfe verarbeiten (nur im aktiven Wurfzustand)
-        if (status !== "takeout" && throws.length > gameState.lastBoardThrowsCount && gameState.currentTurnThrows.length < 3) {
+        if (throws.length > gameState.lastBoardThrowsCount && gameState.currentTurnThrows.length < 3) {
             while (gameState.lastBoardThrowsCount < throws.length && gameState.currentTurnThrows.length < 3) {
                 const newThrow = throws[gameState.lastBoardThrowsCount];
                 gameState.lastBoardThrowsCount++;
