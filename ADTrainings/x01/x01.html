@@ -15,6 +15,7 @@
 
       <div class="header-actions">
         <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
+        <button class="hdr-btn" id="toggleAvgBtn" onclick="toggleHideAvg()">AVG ausblenden</button>
         <button class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
         <button class="hdr-btn" onclick="abortMatch()">Abbrechen</button>
         <a href="x01-stats.html" class="hdr-btn">Statistik</a>
@@ -147,14 +148,16 @@
           <div id="userInLock" class="in-lock-badge" style="display: none;">DOUBLE IN GESPERRT</div>
           <div class="remaining-score" id="userScore">501</div>
           <div class="checkout-hint" id="userCheckoutHint"></div>
-          <div class="mini-stats">
-            <div>3-Dart-Avg<strong id="userAvg">0.0</strong></div>
+          <div class="player-spacer-strip" aria-hidden="true"></div>
+          <div class="mini-stats-4">
+            <div>Match AVG<strong id="userMatchAvg">0.0</strong></div>
+            <div>Leg AVG<strong id="userLegAvg">0.0</strong></div>
             <div>Darts (Leg)<strong id="userDarts">0</strong></div>
             <div>Letzte Aufn.<strong id="userLastTurn">-</strong></div>
           </div>
         </div>
 
-        <!-- Spieler 2: Bot / Ghost (im Solo-Modus ausgeblendet) -->
+        <!-- Spieler 2: Bot / Ghost -->
         <div class="player-panel" id="panelBot">
           <div class="player-header">
             <div class="player-name"><span class="turn-dot"></span><span id="botDisplayName">BOT (50 AVG)</span></div>
@@ -166,7 +169,15 @@
           <div id="botInLock" class="in-lock-badge" style="display: none;">DOUBLE IN GESPERRT</div>
           <div class="remaining-score" id="botScore">501</div>
           <div class="checkout-hint" id="botCheckoutHint"></div>
-          <div class="mini-stats">
+
+          <!-- Einzelne geworfene Bot-Pfeile -->
+          <div class="bot-darts-strip">
+            <span class="bot-dart-pill" id="botDart1">-</span>
+            <span class="bot-dart-pill" id="botDart2">-</span>
+            <span class="bot-dart-pill" id="botDart3">-</span>
+          </div>
+
+          <div class="mini-stats-3">
             <div>3-Dart-Avg<strong id="botAvg">0.0</strong></div>
             <div>Darts (Leg)<strong id="botDarts">0</strong></div>
             <div>Letzte Aufn.<strong id="botLastTurn">-</strong></div>
@@ -174,7 +185,7 @@
         </div>
       </div>
 
-      <!-- Aktuelle Aufnahme & Korrektur -->
+      <!-- Aktuelle Aufnahme, Zurück zum letzten Wurf & Weiter-Button -->
       <div class="card">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
           <div class="sec-label" style="margin-bottom: 0;">AKTUELLE AUFNAHME (ZUM KORRIGIEREN ANKLICKEN)</div>
@@ -195,10 +206,38 @@
             <div id="throw3" style="font-size: 22px; font-weight: 700;">-</div>
           </div>
         </div>
-      </div>
-    </section>
 
-  </div>
+        <div class="turn-controls-bar">
+          <button type="button" class="hdr-btn" id="undoLastDartBtn" onclick="undoLastUserThrow()" disabled>
+            ↩ Zurück zum letzten Wurf
+          </button>
+
+          <button type="button" class="next-turn-btn" id="manualNextBtn" onclick="confirmManualTurnAdvance()" style="display: none;">
+            Weiter (Zug abschließen) →
+          </button>
+        </div>
+      </div>
+
+<!-- Zweigeteiltes Chalkboard: Links DU, Rechts BOT -->
+      <div class="chalkboard-card">
+        <div class="sec-label" style="color: var(--accent-green-bright); margin-bottom: 4px;">
+          CHALKBOARD – LETZTE AUFNAHMEN (AKTUELLES LEG)
+        </div>
+        <div class="chalkboard-grid" id="chalkboardGrid">
+          <div class="chalk-col" id="chalkColUser">
+            <div class="chalk-col-title user">Player</div>
+            <div class="chalkboard-list" id="chalkboardListUser">
+              <div style="font-size: 13px; color: var(--cream-dim);">Noch keine Aufnahmen.</div>
+            </div>
+          </div>
+          <div class="chalk-col" id="chalkColBot">
+            <div class="chalk-col-title bot">Gegner</div>
+            <div class="chalkboard-list" id="chalkboardListBot">
+              <div style="font-size: 13px; color: var(--cream-dim);">Noch keine Aufnahmen.</div>
+            </div>
+          </div>
+        </div>
+      </div>
 
   <!-- Pfeilkorrektur-Modal -->
   <div class="modal-bg" id="corrModal">
@@ -210,7 +249,7 @@
     </div>
   </div>
 
-  <!-- Endstatistik-Popup (erscheint erst nach dem Pfeileziehen!) -->
+  <!-- Endstatistik-Popup (hier wird der AVG immer wieder vollständig eingeblendet!) -->
   <div class="modal-bg" id="endMatchModal">
     <div class="modal-card">
       <div class="sec-label" style="text-align: center; color: var(--accent-gold);" id="endMatchSub">SPIEL BEENDET</div>

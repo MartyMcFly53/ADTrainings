@@ -38,6 +38,8 @@ let config = {
 };
 
 let ghostProfile = null;
+let hideAvgDuringGame = false;
+let userUndoStack = []; // Snapshots vor jedem eigenen Wurf für "Zurück zum letzten Wurf"
 
 let state = {
     phase: "setup",
@@ -46,6 +48,7 @@ let state = {
     botBullScore: null,
 
     waitingForTakeout: false,
+    manualAdvanceReady: false, // Aktiv nach "Zurück zum letzten Wurf" -> "Weiter"-Button erscheint
     awaitingEndTakeout: false,
     pendingEndSummary: null,
     lastBoardThrowsCount: 0,
@@ -68,6 +71,9 @@ let state = {
     turnStartOpened: true,
     currentTurnDarts: [],
     turnBusted: false,
+
+    // Chalkboard für aktuelles Leg
+    chalkboardEntries: [], // { who: 'user'|'bot', dartsText: string, pointsText: string, remainingAfter: number }
 
     // Leg-spezifische Metriken für präzise 501-Statistik (10/100/1000 Legs)
     userLegPoints: 0,
@@ -94,7 +100,8 @@ let state = {
     botTotalPoints: 0,
     botTotalDarts: 0,
     botLegDarts: 0,
-    botLastTurnText: "-"
+    botLastTurnText: "-",
+    botLastDartsLabels: ["-", "-", "-"]
 };
 
 let corrState = { index: null, num: 20 };
@@ -103,7 +110,7 @@ ws.onopen = () => updateBoardBadge("ready", false);
 ws.onerror = () => updateBoardBadge("disconnected", false);
 ws.onclose = () => updateBoardBadge("disconnected", false);
 
-/* ---------- WebSocket mit doppelter Takeout-Sicherheit ---------- */
+/* ---------- WebSocket mit sofortiger Erfassung des 3. Darts ---------- */
 ws.onmessage = (msg) => {
     const event = JSON.parse(msg.data);
     if (!event.data || event.type !== "state") return;
@@ -117,12 +124,40 @@ ws.onmessage = (msg) => {
         return;
     }
 
-    // 1. Warten auf Pfeileziehen (Takeout-Sperre)
+    // 1. Reguläre Aufnahme des Spielers: Neue Würfe sofort verarbeiten,
+    //    auch wenn Autodarts beim 3. Dart direkt im selben Event in "takeout" wechselt.
+    if (
+        state.phase === "playing" &&
+        state.activePlayer === "user" &&
+        !state.waitingForTakeout &&
+        !state.awaitingEndTakeout &&
+        !state.turnBusted &&
+        state.currentTurnDarts.length < 3
+    ) {
+        if (throws.length > state.lastBoardThrowsCount) {
+            while (
+                state.lastBoardThrowsCount < throws.length &&
+                state.currentTurnDarts.length < 3 &&
+                !state.turnBusted
+            ) {
+                const dart = throws[state.lastBoardThrowsCount];
+                state.lastBoardThrowsCount++;
+                processUserDart(dart);
+            }
+            if (state.waitingForTakeout || state.awaitingEndTakeout) {
+                updateBoardBadge("takeout", true);
+                return;
+            }
+        }
+    }
+
+    // 2. Warten auf Pfeileziehen (Takeout-Sperre)
     if (state.waitingForTakeout || state.awaitingEndTakeout) {
         updateBoardBadge("takeout", true);
 
         if (throws.length === 0 && status !== "takeout") {
             state.waitingForTakeout = false;
+            state.manualAdvanceReady = false;
             state.lastBoardThrowsCount = 0;
             updateBoardBadge("ready", false);
 
@@ -152,23 +187,11 @@ ws.onmessage = (msg) => {
 
     updateBoardBadge(status, false);
 
-    // 2. Bull-Off Wurf
+    // 3. Bull-Off Wurf des Spielers
     if (state.phase === "bull_off" && state.bullStep === "user_throw") {
-        if (status !== "takeout" && throws.length > state.lastBoardThrowsCount) {
+        if (throws.length > state.lastBoardThrowsCount) {
             state.lastBoardThrowsCount = throws.length;
             processUserBullDart(throws[throws.length - 1]);
-        }
-        return;
-    }
-
-    // 3. Reguläre Aufnahme des Spielers
-    if (state.phase === "playing" && state.activePlayer === "user") {
-        if (status !== "takeout" && throws.length > state.lastBoardThrowsCount && state.currentTurnDarts.length < 3 && !state.turnBusted) {
-            while (state.lastBoardThrowsCount < throws.length && state.currentTurnDarts.length < 3 && !state.turnBusted) {
-                const dart = throws[state.lastBoardThrowsCount];
-                state.lastBoardThrowsCount++;
-                processUserDart(dart);
-            }
         }
     }
 };
@@ -179,6 +202,9 @@ function updateBoardBadge(status, waiting) {
     if (state.awaitingEndTakeout) {
         badge.textContent = "Beendet – Bitte Pfeile ziehen";
         badge.className = "status-takeout";
+    } else if (state.manualAdvanceReady) {
+        badge.textContent = "Korrigiert – Weiter klicken";
+        badge.className = "status-ready";
     } else if (waiting || status === "takeout") {
         badge.textContent = "Bitte Pfeile ziehen";
         badge.className = "status-takeout";
@@ -188,6 +214,99 @@ function updateBoardBadge(status, waiting) {
     } else {
         badge.textContent = "Board: Bereit";
         badge.className = "status-ready";
+    }
+}
+
+/* ---------- AVG während dem Spiel ein-/ausblenden ---------- */
+function toggleHideAvg() {
+    hideAvgDuringGame = !hideAvgDuringGame;
+    const btn = document.getElementById("toggleAvgBtn");
+    if (btn) {
+        btn.textContent = hideAvgDuringGame ? "AVG einblenden" : "AVG ausblenden";
+        btn.classList.toggle("active-toggle", hideAvgDuringGame);
+    }
+    updateBotHeaderLabel();
+    updateScoreboardUI();
+}
+
+function updateBotHeaderLabel() {
+    const el = document.getElementById("botDisplayName");
+    if (!el) return;
+    if (hideAvgDuringGame) {
+        el.textContent = config.opponentType === "ghost" ? "GHOST" : "BOT";
+    } else {
+        el.textContent = config.opponentType === "ghost"
+            ? `GHOST (${config.botAvg} AVG)`
+            : `BOT (${config.botAvg} AVG)`;
+    }
+}
+
+/* ---------- Snapshot-System für "Zurück zum letzten Wurf" ---------- */
+function pushUserUndoSnapshot() {
+    const snapshot = JSON.parse(JSON.stringify(state));
+    // Flüchtige Takeout-/End-Flags bereinigen
+    snapshot.waitingForTakeout = false;
+    snapshot.awaitingEndTakeout = false;
+    snapshot.pendingEndSummary = null;
+    userUndoStack.push(snapshot);
+    if (userUndoStack.length > 40) userUndoStack.shift();
+}
+
+function undoLastUserThrow() {
+    if (userUndoStack.length === 0 || state.phase !== "playing") return;
+
+    const prev = userUndoStack.pop();
+    const keepBoardThrowsCount = state.lastBoardThrowsCount;
+
+    state = prev;
+    state.phase = "playing";
+    state.activePlayer = "user";
+    state.waitingForTakeout = false;
+    state.awaitingEndTakeout = false;
+    state.pendingEndSummary = null;
+    // Da die Pfeile bereits gezogen wurden (z. B. nach Rundenende oder Bot-Zug),
+    // aktivieren wir den "Weiter"-Button und setzen den Board-Zähler sauber.
+    state.manualAdvanceReady = true;
+    state.lastBoardThrowsCount = keepBoardThrowsCount;
+
+    closeCorrection();
+    updateBoardBadge("ready", false);
+    updateMatchHeaderInfo();
+    updateScoreboardUI();
+    document.getElementById("turnStatusMessage").textContent =
+        "Letzter Wurf zurückgesetzt – korrigieren, neu werfen oder unten auf „Weiter“ klicken.";
+}
+
+function confirmManualTurnAdvance() {
+    if (state.phase !== "playing" || state.activePlayer !== "user") return;
+
+    // Falls der Spieler nach dem Zurücksetzen weniger als 3 Darts drin hat (z. B. ein Dart wurde zurückgenommen),
+    // wird die bisherige Aufnahme als abgeschlossen verbucht und an den Bot / nächste Runde übergeben.
+    if (!state.turnBusted && state.currentTurnDarts.length > 0 && state.currentTurnDarts.length < 3) {
+        const turnScored = state.turnStartRemaining - state.userRemaining;
+        const dartsInTurn = state.currentTurnDarts.length;
+        const doubleAttemptsInTurn = state.currentTurnDarts.filter(d => d.wasDoubleAttempt).length;
+
+        applyTurnStatsToUser(turnScored, dartsInTurn, doubleAttemptsInTurn, false);
+        state.userLastTurnText = String(turnScored);
+        addChalkboardEntry("user", state.currentTurnDarts.map(d => d.rawName).join(" • "), String(turnScored), state.userRemaining);
+    } else if (state.currentTurnDarts.length === 0) {
+        // 0 Punkte Aufnahme (3x Miss / übersprungen)
+        applyTurnStatsToUser(0, 3, 0, false);
+        state.userLastTurnText = "0";
+        addChalkboardEntry("user", "MISS • MISS • MISS", "0", state.userRemaining);
+    }
+
+    state.waitingForTakeout = false;
+    state.manualAdvanceReady = false;
+    state.lastBoardThrowsCount = 0;
+    closeCorrection();
+    updateBoardBadge("ready", false);
+
+    if (config.opponentType === "solo") {
+        continueSoloNextTurn();
+    } else {
+        switchToBotTurn();
     }
 }
 
@@ -206,7 +325,6 @@ function initSetupUI() {
         pGrid.appendChild(div);
     });
 
-    // Ghost-Profil aus gespeicherten eigenen Spielen laden
     const legHistory = JSON.parse(localStorage.getItem("x01LegHistory") || "[]");
     if (legHistory.length > 0) {
         const totalPts = legHistory.reduce((s, l) => s + (l.userPoints || 0), 0);
@@ -219,7 +337,6 @@ function initSetupUI() {
 
     const bGrid = document.getElementById("botGrid");
 
-    // Option 1: SOLO (Ohne Bot)
     const soloTile = document.createElement("div");
     soloTile.className = "choice-tile solo-tile";
     soloTile.innerHTML = `<div>SOLO (OHNE BOT)</div><div style="font-size:11px; opacity:0.85;">Alleine herunterspielen</div>`;
@@ -231,7 +348,6 @@ function initSetupUI() {
     };
     bGrid.appendChild(soloTile);
 
-    // Optionen: Feste Bots 30..100
     BOT_AVERAGES.forEach(avg => {
         const div = document.createElement("div");
         div.className = "choice-tile" + (config.opponentType === "bot" && avg === config.botAvg ? " selected" : "");
@@ -246,7 +362,6 @@ function initSetupUI() {
         bGrid.appendChild(div);
     });
 
-    // Ghost-Bot ("Gegen dich selbst")
     const ghostTile = document.createElement("div");
     ghostTile.className = "choice-tile ghost-tile" + (!ghostProfile ? " disabled" : "");
     ghostTile.innerHTML = ghostProfile
@@ -298,19 +413,23 @@ function startX01Match() {
     const gridEl = document.getElementById("scoreboardGrid");
     const botPanel = document.getElementById("panelBot");
 
-    if (isSolo) {
+if (isSolo) {
         gridEl.classList.add("solo-mode");
         botPanel.style.display = "none";
+        document.getElementById("chalkboardGrid").classList.add("solo-mode");
+        document.getElementById("chalkColBot").style.display = "none";
     } else {
         gridEl.classList.remove("solo-mode");
         botPanel.style.display = "block";
-        const botLabel = config.opponentType === "ghost"
+        document.getElementById("chalkboardGrid").classList.remove("solo-mode");
+        document.getElementById("chalkColBot").style.display = "block";
+        updateBotHeaderLabel();
+        document.getElementById("bullBotName").textContent = config.opponentType === "ghost"
             ? `GHOST (${config.botAvg} AVG)`
             : `BOT (${config.botAvg} AVG)`;
-        document.getElementById("botDisplayName").textContent = botLabel;
-        document.getElementById("bullBotName").textContent = botLabel;
     }
 
+    userUndoStack = [];
     state.userSets = 0;
     state.botSets = 0;
     state.userLegs = 0;
@@ -420,9 +539,11 @@ function resolveBotBullOff() {
 
 /* ---------- Neues Leg starten ---------- */
 function beginNewLeg(starter, requireInitialTakeout = false) {
+    userUndoStack = []; // Undo gilt sauber innerhalb des aktuellen Legs
     state.phase = "playing";
     state.activePlayer = config.opponentType === "solo" ? "user" : starter;
     state.roundNumber = 1;
+    state.manualAdvanceReady = false;
 
     const needsDoubleIn = config.inOutMode === "double_in" || config.inOutMode === "double_in_out";
     state.userRemaining = config.startPoints;
@@ -430,7 +551,6 @@ function beginNewLeg(starter, requireInitialTakeout = false) {
     state.userOpened = !needsDoubleIn;
     state.botOpened = !needsDoubleIn;
 
-    // Leg-Metriken zurücksetzen
     state.userLegPoints = 0;
     state.userLegDarts = 0;
     state.userFirst9Points = 0;
@@ -442,6 +562,8 @@ function beginNewLeg(starter, requireInitialTakeout = false) {
     state.userLeg100Plus = 0;
 
     state.botLegDarts = 0;
+    state.botLastDartsLabels = ["-", "-", "-"];
+    state.chalkboardEntries = [];
     state.currentTurnDarts = [];
     state.turnBusted = false;
     state.turnStartRemaining = config.startPoints;
@@ -464,7 +586,7 @@ function beginNewLeg(starter, requireInitialTakeout = false) {
     }
 }
 
-/* ---------- Solo-Modus: Nächste Aufnahme nach Pfeileziehen ---------- */
+/* ---------- Solo-Modus: Nächste Aufnahme ---------- */
 function continueSoloNextTurn() {
     state.roundNumber++;
     if (checkMaxRoundsReached()) return;
@@ -474,25 +596,26 @@ function continueSoloNextTurn() {
     state.turnStartOpened = state.userOpened;
     state.currentTurnDarts = [];
     state.turnBusted = false;
+    state.manualAdvanceReady = false;
     state.lastBoardThrowsCount = 0;
     updateMatchHeaderInfo();
     updateScoreboardUI();
     document.getElementById("turnStatusMessage").textContent = "Nächste Aufnahme – wirf deine 3 Darts";
 }
 
-/* ---------- Prüfen, ob vor diesem Dart ein Finish-Versuch (Dart auf Doppel) lag ---------- */
 function isCheckoutAttemptBeforeDart(remBefore, openedBefore) {
     if (!openedBefore) return false;
     const needsDoubleOut = config.inOutMode === "double_out" || config.inOutMode === "double_in_out";
-    if (!needsDoubleOut) {
-        return remBefore <= 60;
-    }
-    // Klassisches Double-Out Finish liegt vor bei geraden Restzahlen <= 40 oder 50 (Bullseye)
+    if (!needsDoubleOut) return remBefore <= 60;
     return remBefore === 50 || (remBefore >= 2 && remBefore <= 40 && remBefore % 2 === 0);
 }
 
 /* ---------- Spieler-Wurfverarbeitung ---------- */
-function processUserDart(dart) {
+function processUserDart(dart, skipSnapshot = false) {
+    if (!skipSnapshot) {
+        pushUserUndoSnapshot();
+    }
+
     const parsed = parseDartData(dart);
     const needsDoubleOut = config.inOutMode === "double_out" || config.inOutMode === "double_in_out";
     const remBefore = state.userRemaining;
@@ -550,7 +673,6 @@ function processUserDart(dart) {
         state.userRemaining = state.turnStartRemaining;
         state.userOpened = state.turnStartOpened;
 
-        // First-9 Tracking (0 Punkte für gebustete Darts innerhalb der ersten 9 Darts)
         if (state.userLegDarts < 9) {
             state.userFirst9Darts += Math.min(dartsUsed, 9 - state.userLegDarts);
         }
@@ -561,9 +683,16 @@ function processUserDart(dart) {
         state.userTotalDoubleAttempts += doubleAttemptsInTurn;
         state.userLastTurnText = "BUST";
 
+        addChalkboardEntry(
+            "user",
+            state.currentTurnDarts.map(d => d.rawName).join(" • "),
+            "BUST",
+            state.userRemaining
+        );
+
         state.waitingForTakeout = true;
         updateBoardBadge("takeout", true);
-        document.getElementById("turnStatusMessage").textContent = "BUST! Punkte zurückgesetzt – bitte Pfeile ziehen";
+        document.getElementById("turnStatusMessage").textContent = "BUST! Punkte zurückgesetzt – bitte Pfeile ziehen (oder Zurück)";
         updateScoreboardUI();
         return;
     }
@@ -582,6 +711,13 @@ function processUserDart(dart) {
         state.userLegCheckoutValue = turnScored;
         if (turnScored > state.userBestCheck) state.userBestCheck = turnScored;
 
+        addChalkboardEntry(
+            "user",
+            state.currentTurnDarts.map(d => d.rawName).join(" • "),
+            `${turnScored} ✓`,
+            0
+        );
+
         handleLegWon("user");
         return;
     }
@@ -593,15 +729,22 @@ function processUserDart(dart) {
         applyTurnStatsToUser(turnScored, 3, doubleAttemptsInTurn, false);
         state.userLastTurnText = String(turnScored);
 
+        addChalkboardEntry(
+            "user",
+            state.currentTurnDarts.map(d => d.rawName).join(" • "),
+            String(turnScored),
+            state.userRemaining
+        );
+
         state.waitingForTakeout = true;
         updateBoardBadge("takeout", true);
-        document.getElementById("turnStatusMessage").textContent = `Aufnahme: ${turnScored} Pkt. – Pfeile ziehen (oder anklicken zum Korrigieren)`;
+        document.getElementById("turnStatusMessage").textContent =
+            `Aufnahme: ${turnScored} Pkt. – Pfeile ziehen (oder anklicken / Zurück)`;
         updateScoreboardUI();
     }
 }
 
 function applyTurnStatsToUser(turnScored, dartsInTurn, doubleAttemptsInTurn, checkedOut) {
-    // First 9 Darts auswerten
     if (state.userLegDarts < 9) {
         const remainingFirst9Slots = 9 - state.userLegDarts;
         if (dartsInTurn <= remainingFirst9Slots) {
@@ -635,6 +778,17 @@ function applyTurnStatsToUser(turnScored, dartsInTurn, doubleAttemptsInTurn, che
         state.userLeg100Plus++;
         state.userCount100Plus++;
     }
+}
+
+/* ---------- Chalkboard-Eintrag hinzufügen ---------- */
+function addChalkboardEntry(who, dartsText, pointsText, remainingAfter) {
+    state.chalkboardEntries.unshift({
+        who,
+        dartsText,
+        pointsText,
+        remainingAfter
+    });
+    if (state.chalkboardEntries.length > 30) state.chalkboardEntries.pop();
 }
 
 /* ---------- Pfeilkorrektur ---------- */
@@ -695,7 +849,6 @@ function applyUserDartCorrection(mult) {
         : (num === 25 ? (mult === 2 ? "DBULL" : "SBULL")
         : `${mult === 3 ? "T" : (mult === 2 ? "D" : "S")}${num}`);
 
-    // Runden-Zähler zurückrollen
     const oldScored = state.turnStartRemaining - state.userRemaining;
     const oldDartsCount = state.currentTurnDarts.length;
     const oldDoubles = state.currentTurnDarts.filter(d => d.wasDoubleAttempt).length;
@@ -712,6 +865,11 @@ function applyUserDartCorrection(mult) {
         state.userTotalDarts = Math.max(0, state.userTotalDarts - oldDartsCount);
         state.userLegDoubleAttempts = Math.max(0, state.userLegDoubleAttempts - oldDoubles);
         state.userTotalDoubleAttempts = Math.max(0, state.userTotalDoubleAttempts - oldDoubles);
+
+        // Letzten eigenen Chalkboard-Eintrag dieser Aufnahme ersetzen
+        if (state.chalkboardEntries.length > 0 && state.chalkboardEntries[0].who === "user") {
+            state.chalkboardEntries.shift();
+        }
     }
 
     const savedDarts = state.currentTurnDarts.map((d, i) =>
@@ -726,20 +884,32 @@ function applyUserDartCorrection(mult) {
 
     closeCorrection();
     savedDarts.forEach(d => {
-        if (!state.turnBusted) processUserDart(d);
+        if (!state.turnBusted) processUserDart(d, true);
     });
 }
 
-/* ---------- Bot-Zug ---------- */
+/* ---------- Bot-Zug mit Einzelpfeil-Darstellung ---------- */
 function switchToBotTurn() {
     if (checkMaxRoundsReached()) return;
 
     state.activePlayer = "bot";
     state.currentTurnDarts = [];
+    state.manualAdvanceReady = false;
     updateScoreboardUI();
     document.getElementById("turnStatusMessage").textContent = "Bot wirft...";
 
     setTimeout(() => executeBotTurn(), 850);
+}
+
+function formatPointsAsDartLabel(pts, isDoubleFinish = false) {
+    if (pts <= 0) return "MISS";
+    if (pts === 50) return "DBULL";
+    if (pts === 25) return "SBULL";
+    if (isDoubleFinish && pts <= 40 && pts % 2 === 0) return `D${pts / 2}`;
+    if (pts <= 20) return `S${pts}`;
+    if (pts % 3 === 0 && pts <= 60) return `T${pts / 3}`;
+    if (pts % 2 === 0 && pts <= 40) return `D${pts / 2}`;
+    return `S20`;
 }
 
 function executeBotTurn() {
@@ -755,6 +925,7 @@ function executeBotTurn() {
     let dartsUsed = 0;
     let checkedOut = false;
     let busted = false;
+    const botThrownLabels = [];
 
     const avg = config.botAvg;
     const skill = Math.min(0.95, Math.max(0.15, avg / 105));
@@ -765,8 +936,11 @@ function executeBotTurn() {
         if (!opened) {
             if (Math.random() < skill * 0.45) {
                 opened = true;
-                const dbl = [20, 16, 18, 12, 10][Math.floor(Math.random() * 5)] * 2;
-                rem -= dbl;
+                const seg = [20, 16, 18, 12, 10][Math.floor(Math.random() * 5)];
+                rem -= seg * 2;
+                botThrownLabels.push(`D${seg}`);
+            } else {
+                botThrownLabels.push("S20");
             }
             continue;
         }
@@ -774,12 +948,20 @@ function executeBotTurn() {
         if (rem <= 170 && CHECKOUT_GUIDE[rem]) {
             const checkProb = rem <= 40 ? skill * 0.42 : (rem <= 100 ? skill * 0.24 : skill * 0.1);
             if (Math.random() < checkProb) {
+                const guideParts = CHECKOUT_GUIDE[rem].split(" ");
+                const finishDart = guideParts[guideParts.length - 1] || formatPointsAsDartLabel(rem, true);
+                botThrownLabels.push(finishDart);
                 rem = 0;
                 checkedOut = true;
                 break;
             } else {
                 const step = rem > 40 ? Math.min(rem - 32, Math.round((avg / 3) * (0.7 + Math.random() * 0.6))) : 0;
-                if (rem - step >= 2) rem -= step;
+                if (rem - step >= 2 && step > 0) {
+                    rem -= step;
+                    botThrownLabels.push(formatPointsAsDartLabel(step, false));
+                } else {
+                    botThrownLabels.push("MISS");
+                }
             }
             continue;
         }
@@ -790,24 +972,31 @@ function executeBotTurn() {
 
         if (nextRem < 0 || (needsDoubleOut && nextRem === 1)) {
             busted = true;
+            botThrownLabels.push(formatPointsAsDartLabel(pts, false));
             rem = startRem;
             opened = startOpen;
             break;
         } else if (nextRem === 0) {
             if (!needsDoubleOut || Math.random() < skill * 0.35) {
+                botThrownLabels.push(formatPointsAsDartLabel(pts, needsDoubleOut));
                 rem = 0;
                 checkedOut = true;
                 break;
             } else {
                 busted = true;
+                botThrownLabels.push(formatPointsAsDartLabel(pts, false));
                 rem = startRem;
                 opened = startOpen;
                 break;
             }
         } else {
             rem = nextRem;
+            botThrownLabels.push(formatPointsAsDartLabel(pts, false));
         }
     }
+
+    while (botThrownLabels.length < 3) botThrownLabels.push("-");
+    state.botLastDartsLabels = botThrownLabels;
 
     const scored = busted ? 0 : (startRem - rem);
     state.botRemaining = rem;
@@ -816,6 +1005,13 @@ function executeBotTurn() {
     state.botTotalDarts += dartsUsed;
     state.botLegDarts += dartsUsed;
     state.botLastTurnText = busted ? "BUST" : (checkedOut ? `${scored} (Check)` : String(scored));
+
+    addChalkboardEntry(
+        "bot",
+        botThrownLabels.filter(x => x !== "-").join(" • "),
+        busted ? "BUST" : (checkedOut ? `${scored} ✓` : String(scored)),
+        state.botRemaining
+    );
 
     updateScoreboardUI();
 
@@ -834,6 +1030,7 @@ function executeBotTurn() {
     state.turnStartOpened = state.userOpened;
     state.currentTurnDarts = [];
     state.turnBusted = false;
+    state.manualAdvanceReady = false;
     state.lastBoardThrowsCount = 0;
     updateMatchHeaderInfo();
     updateScoreboardUI();
@@ -860,7 +1057,6 @@ function saveCompletedLegRecord(winner, byRoundLimit) {
     const legAvg = state.userLegDarts > 0 ? Number(((state.userLegPoints / state.userLegDarts) * 3).toFixed(1)) : 0.0;
     const first9Avg = state.userFirst9Darts > 0 ? Number(((state.userFirst9Points / state.userFirst9Darts) * 3).toFixed(1)) : 0.0;
 
-    // Sicherstellen, dass bei erfolgreichem Checkout mindestens 1 Doppel-Versuch gezählt ist
     const doubleAttempts = Math.max(state.userLegDoubleAttempts, userWonLeg ? 1 : 0);
 
     const legRecord = {
@@ -872,6 +1068,8 @@ function saveCompletedLegRecord(winner, byRoundLimit) {
         checkedOut: userWonLeg,
         userPoints: state.userLegPoints,
         userDarts: state.userLegDarts,
+        first9Points: state.userFirst9Points,
+        first9Darts: state.userFirst9Darts,
         legAvg: legAvg,
         first9Avg: first9Avg,
         doubleAttempts: doubleAttempts,
@@ -986,6 +1184,7 @@ function finalizeMatchAndSave(matchWinner) {
 }
 
 function showEndMatchModal(entry) {
+    // Am Ende steht wieder alles offen da (unabhängig von "AVG ausblenden")
     document.getElementById("endMatchSub").textContent = `${entry.startPoints} • ${entry.opponent.toUpperCase()} (${entry.resultText})`;
     const titleEl = document.getElementById("endMatchWinner");
 
@@ -1078,17 +1277,27 @@ function updateScoreboardUI() {
     document.getElementById("botCheckoutHint").textContent = (isDoubleOut && state.botOpened && CHECKOUT_GUIDE[state.botRemaining])
         ? `Finish: ${CHECKOUT_GUIDE[state.botRemaining]}` : "";
 
-    const uAvg = state.userTotalDarts > 0 ? ((state.userTotalPoints / state.userTotalDarts) * 3).toFixed(1) : "0.0";
+    // Averages (Match & aktuelles Leg)
+    const uMatchAvg = state.userTotalDarts > 0 ? ((state.userTotalPoints / state.userTotalDarts) * 3).toFixed(1) : "0.0";
+    const uLegAvg = state.userLegDarts > 0 ? ((state.userLegPoints / state.userLegDarts) * 3).toFixed(1) : "0.0";
     const bAvg = state.botTotalDarts > 0 ? ((state.botTotalPoints / state.botTotalDarts) * 3).toFixed(1) : "0.0";
 
-    document.getElementById("userAvg").textContent = uAvg;
+    document.getElementById("userMatchAvg").textContent = hideAvgDuringGame ? "•••" : uMatchAvg;
+    document.getElementById("userLegAvg").textContent = hideAvgDuringGame ? "•••" : uLegAvg;
     document.getElementById("userDarts").textContent = state.userLegDarts;
     document.getElementById("userLastTurn").textContent = state.userLastTurnText;
 
-    document.getElementById("botAvg").textContent = bAvg;
+    document.getElementById("botAvg").textContent = hideAvgDuringGame ? "•••" : bAvg;
     document.getElementById("botDarts").textContent = state.botLegDarts;
     document.getElementById("botLastTurn").textContent = state.botLastTurnText;
 
+    // Einzelne geworfene Bot-Pfeile
+    for (let i = 0; i < 3; i++) {
+        const bDartEl = document.getElementById(`botDart${i + 1}`);
+        if (bDartEl) bDartEl.textContent = state.botLastDartsLabels[i] || "-";
+    }
+
+    // Aktuelle Aufnahme des Spielers
     for (let i = 0; i < 3; i++) {
         const box = document.getElementById(`throwBox${i + 1}`);
         const val = document.getElementById(`throw${i + 1}`);
@@ -1100,6 +1309,55 @@ function updateScoreboardUI() {
             box.classList.remove("editable");
             val.textContent = "-";
         }
+    }
+
+    // Buttons: "Zurück zum letzten Wurf" & "Weiter"
+    const undoBtn = document.getElementById("undoLastDartBtn");
+    if (undoBtn) {
+        undoBtn.disabled = userUndoStack.length === 0 || state.phase !== "playing";
+    }
+
+    const nextBtn = document.getElementById("manualNextBtn");
+    if (nextBtn) {
+        const showNext = state.phase === "playing" && state.activePlayer === "user" && state.manualAdvanceReady;
+        nextBtn.style.display = showNext ? "inline-flex" : "none";
+    }
+
+    renderChalkboard();
+}
+
+function renderChalkboard() {
+    const userList = document.getElementById("chalkboardListUser");
+    const botList = document.getElementById("chalkboardListBot");
+    if (!userList || !botList) return;
+
+    const userEntries = state.chalkboardEntries.filter(e => e.who === "user");
+    const botEntries = state.chalkboardEntries.filter(e => e.who === "bot");
+
+    if (userEntries.length === 0) {
+        userList.innerHTML = `<div style="font-size: 13px; color: var(--cream-dim);">Noch keine Aufnahmen.</div>`;
+    } else {
+        userList.innerHTML = userEntries.map(entry => `
+            <div class="chalk-row">
+                <span class="chalk-who user">DU</span>
+                <span class="chalk-darts">${entry.dartsText}</span>
+                <span class="chalk-pts">${entry.pointsText}</span>
+                <span class="chalk-rem">Rest: ${entry.remainingAfter}</span>
+            </div>
+        `).join("");
+    }
+
+    if (botEntries.length === 0) {
+        botList.innerHTML = `<div style="font-size: 13px; color: var(--cream-dim);">Noch keine Aufnahmen.</div>`;
+    } else {
+        botList.innerHTML = botEntries.map(entry => `
+            <div class="chalk-row">
+                <span class="chalk-who bot">BOT</span>
+                <span class="chalk-darts">${entry.dartsText}</span>
+                <span class="chalk-pts">${entry.pointsText}</span>
+                <span class="chalk-rem">Rest: ${entry.remainingAfter}</span>
+            </div>
+        `).join("");
     }
 }
 
