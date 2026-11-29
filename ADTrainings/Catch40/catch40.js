@@ -46,7 +46,7 @@ ws.onopen = () => updateBoardStatusUI("ready", false);
 ws.onerror = (err) => console.error("WS Fehler:", err);
 ws.onclose = () => {
     const badge = document.getElementById("boardStatusBadge");
-    if (badge) { badge.textContent = "🔴 Board getrennt"; badge.className = "status-takeout"; }
+    if (badge) { badge.textContent = "Board getrennt"; badge.className = "status-takeout"; }
 };
 
 ws.onmessage = (msg) => {
@@ -87,10 +87,10 @@ function updateBoardStatusUI(status, isWaitingTakeout) {
     const badge = document.getElementById("boardStatusBadge");
     if (!badge) return;
     if (isWaitingTakeout || status === "takeout") {
-        badge.textContent = "🎯 Bitte Pfeile ziehen";
+        badge.textContent = "Bitte Pfeile ziehen";
         badge.className = "status-takeout";
     } else {
-        badge.textContent = "🟢 Board: Bereit";
+        badge.textContent = "Board: Bereit";
         badge.className = "status-ready";
     }
 }
@@ -153,9 +153,9 @@ function registerThrow(hit) {
         state.waitingForTakeout = true;
         const lastResult = afterSim.completedTargets[afterSim.completedTargets.length - 1];
         if (lastResult.points > 0) {
-            showFlash(`🔥 ${lastResult.target} gecheckt! +${lastResult.points} Punkte – Pfeile ziehen`);
+            showFlash(`${lastResult.target} gecheckt! +${lastResult.points} Punkte – Pfeile ziehen`);
         } else {
-            showFlash(`❌ ${lastResult.target} verpasst (0 Pkt.) – Pfeile ziehen`);
+            showFlash(`${lastResult.target} verpasst (0 Pkt.) – Pfeile ziehen`);
         }
     } else if (afterSim.currentVisitDarts.length >= 3) {
         state.waitingForTakeout = true;
@@ -304,11 +304,11 @@ function simulateCatch40() {
 }
 
 function getLevelBadge(points) {
-    if (points >= 80) return { text: "Semi-Profi / Elite (80+ Pkt.)", color: "#00ffa2" };
-    if (points >= 60) return { text: "Starkes Vereinsniveau (60–79 Pkt.)", color: "#00e5ff" };
-    if (points >= 40) return { text: "Ligaspieler (40–59 Pkt.)", color: "#ffc107" };
-    if (points >= 20) return { text: "Hobbyspieler (20–39 Pkt.)", color: "#ab47bc" };
-    return { text: "Einsteiger (0–19 Pkt.)", color: "#cbd5e1" };
+    if (points >= 80) return { text: "Semi-Profi / Elite (80+ Pkt.)", color: "#38d27c" };
+    if (points >= 60) return { text: "Starkes Vereinsniveau (60–79 Pkt.)", color: "#4aa3ff" };
+    if (points >= 40) return { text: "Ligaspieler (40–59 Pkt.)", color: "#ffb531" };
+    if (points >= 20) return { text: "Hobbyspieler (20–39 Pkt.)", color: "#b06cff" };
+    return { text: "Einsteiger (0–19 Pkt.)", color: "#d8c9a5" };
 }
 
 // ==========================================
@@ -397,7 +397,7 @@ function renderCurrentVisitThrows(sim) {
 function renderRecentHistory(completed) {
     const container = document.getElementById("recentHistory");
     if (completed.length === 0) {
-        container.innerHTML = `<span style="color: #8ca1b3; font-size: 13px;">Noch keine Checkouts abgeschlossen.</span>`;
+        container.innerHTML = `<span style="color: #8d8f98; font-size: 13px;">Noch keine Checkouts abgeschlossen.</span>`;
         return;
     }
 
@@ -406,7 +406,7 @@ function renderRecentHistory(completed) {
     recent.forEach(item => {
         const pill = document.createElement("div");
         pill.className = "history-pill";
-        const color = item.points === 3 ? "#00ffa2" : item.points === 2 ? "#00e5ff" : item.points === 1 ? "#ffc107" : "#ff6565";
+        const color = item.points === 3 ? "#38d27c" : item.points === 2 ? "#4aa3ff" : item.points === 1 ? "#ffb531" : "#e5484d";
         pill.style.borderColor = color;
         pill.innerHTML = `<span style="color:#fff;">${item.target}:</span> <span style="color:${color};">+${item.points} Pkt.</span>`;
         container.appendChild(pill);
@@ -515,7 +515,7 @@ function finishCatch40Session(sim) {
     localStorage.setItem("catch40History", JSON.stringify(history));
 
     document.getElementById("modalResultText").innerHTML = `
-        Gesamtpunkte: <b style="color:#00ffa2; font-size: 24px;">${sim.totalPoints} / 120</b><br>
+        Gesamtpunkte: <b style="color:#38d27c; font-size: 24px;">${sim.totalPoints} / 120</b><br>
         Einstufung: <b style="color:${lvl.color};">${lvl.text}</b><br><br>
         Gecheckt: <b>${checkedCount} / 40</b> (${coRate}%)<br>
         3 Pkt.: ${sim.count3} • 2 Pkt.: ${sim.count2} • 1 Pkt.: ${sim.count1}

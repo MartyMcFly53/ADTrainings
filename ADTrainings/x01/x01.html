@@ -87,6 +87,17 @@
       <div class="sec-label">4. Spielmodus: Solo (ohne Bot), Bot (30–100 Avg) oder Ghost</div>
       <div class="bot-grid" id="botGrid"></div>
 
+      <div class="p2-name-inputs" id="twoPlayerNamesBox">
+        <label>
+          Name Spieler 1:
+          <input type="text" id="p1NameInput" maxlength="18" value="Spieler 1">
+        </label>
+        <label>
+          Name Spieler 2:
+          <input type="text" id="p2NameInput" maxlength="18" value="Spieler 2">
+        </label>
+      </div>
+
       <div id="bullOffSection">
         <div class="sec-label">5. Bull-Off (Ausbullen vor Leg 1 gegen Bot)</div>
         <div class="opt-grid-4">
@@ -96,11 +107,11 @@
           </div>
           <div class="choice-tile" onclick="selectBullOff('wdf', this)">
             <div>WDF</div>
-            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">Pfeil ziehen vor Gegnerwurf</div>
+            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">BETA!!!! Pfeil ziehen vor Gegnerwurf</div>
           </div>
           <div class="choice-tile" onclick="selectBullOff('pdc', this)">
             <div>PDC</div>
-            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">Direktvergleich ohne Ziehen</div>
+            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">BETA!!!! Direktvergleich ohne Ziehen</div>
           </div>
         </div>
       </div>
@@ -115,13 +126,12 @@
       <p id="bullOffInstruction" style="color: var(--cream-dim); font-size: 15px; margin-bottom: 18px;">
         Wirf 1 Dart auf das Bullseye!
       </p>
-      <div class="scoreboard-grid" style="max-width: 620px; margin: 0 auto 16px;">
-        <div class="player-panel">
-          <div class="sec-label" style="text-align: center;">DU</div>
+      <div class="player-panel">
+          <div class="sec-label" style="text-align: center;" id="bullP1Name">SPIELER 1</div>
           <div id="bullUserResult" style="font-size: 28px; font-weight: 700;">-</div>
         </div>
         <div class="player-panel">
-          <div class="sec-label" style="text-align: center;" id="bullBotName">BOT</div>
+          <div class="sec-label" style="text-align: center;" id="bullP2Name">SPIELER 2</div>
           <div id="bullBotResult" style="font-size: 28px; font-weight: 700;">-</div>
         </div>
       </div>
@@ -139,7 +149,7 @@
         <!-- Spieler 1: Mensch -->
         <div class="player-panel active-turn" id="panelUser">
           <div class="player-header">
-            <div class="player-name"><span class="turn-dot"></span>DU</div>
+            <div class="player-name"><span class="turn-dot"></span><span id="p1DisplayName">DU</span></div>
             <div class="match-badges">
               <span class="m-badge" id="userSetsBadge" style="display: none;">Sets: 0</span>
               <span class="m-badge" id="userLegsBadge">Legs: 0</span>
@@ -169,6 +179,20 @@
           <div id="botInLock" class="in-lock-badge" style="display: none;">DOUBLE IN GESPERRT</div>
           <div class="remaining-score" id="botScore">501</div>
           <div class="checkout-hint" id="botCheckoutHint"></div>
+
+           <!-- Einzelpfeile für BOT / GHOST -->
+          <div class="bot-darts-strip" id="botDartsStrip">
+            <span class="bot-dart-pill" id="botDart1">-</span>
+            <span class="bot-dart-pill" id="botDart2">-</span>
+            <span class="bot-dart-pill" id="botDart3">-</span>
+          </div>
+
+          <!-- Normale Pfeilanzeige für SPIELER 2 (im 2-Spieler-Modus) -->
+          <div class="bot-darts-strip" id="p2DartsStrip" style="display: none;">
+            <span class="bot-dart-pill" id="p2Dart1">-</span>
+            <span class="bot-dart-pill" id="p2Dart2">-</span>
+            <span class="bot-dart-pill" id="p2Dart3">-</span>
+          </div>
 
           <!-- Einzelne geworfene Bot-Pfeile -->
           <div class="bot-darts-strip">
