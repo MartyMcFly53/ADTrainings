@@ -11,7 +11,7 @@
 
     <header class="module-header">
       <h1>X01 MATCH</h1>
-      <p class="subtitle">121 BIS 2001 • SOLO &amp; BOT • DOUBLE IN/OUT • BULL-OFF • GHOST</p>
+      <p class="subtitle">121 BIS 2001 • SOLO, 2 SPIELER &amp; BOT • DOUBLE IN/OUT • BULL-OFF • GHOST</p>
 
       <div class="header-actions">
         <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
@@ -84,7 +84,7 @@
         </label>
       </div>
 
-      <div class="sec-label">4. Spielmodus: Solo (ohne Bot), Bot (30–100 Avg) oder Ghost</div>
+      <div class="sec-label">4. Spielmodus: Solo, 2 Spieler, Bot (30–100 Avg) oder Ghost</div>
       <div class="bot-grid" id="botGrid"></div>
 
       <div class="p2-name-inputs" id="twoPlayerNamesBox">
@@ -99,19 +99,19 @@
       </div>
 
       <div id="bullOffSection">
-        <div class="sec-label">5. Bull-Off (Ausbullen vor Leg 1 gegen Bot)</div>
+        <div class="sec-label">5. Bull-Off (Ausbullen vor Leg 1)</div>
         <div class="opt-grid-4">
           <div class="choice-tile selected" onclick="selectBullOff('off', this)">
             <div>OFF</div>
-            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">Du wirfst Leg 1 an</div>
+            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">Spieler 1 / Du wirfst Leg 1 an</div>
           </div>
           <div class="choice-tile" onclick="selectBullOff('wdf', this)">
             <div>WDF</div>
-            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">BETA!!!! Pfeil ziehen vor Gegnerwurf</div>
+            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">Geht noch nicht! Pfeil ziehen vor Gegnerwurf</div>
           </div>
           <div class="choice-tile" onclick="selectBullOff('pdc', this)">
             <div>PDC</div>
-            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">BETA!!!! Direktvergleich ohne Ziehen</div>
+            <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">Geht noch nicht! Direktvergleich ohne Ziehen</div>
           </div>
         </div>
       </div>
@@ -126,7 +126,8 @@
       <p id="bullOffInstruction" style="color: var(--cream-dim); font-size: 15px; margin-bottom: 18px;">
         Wirf 1 Dart auf das Bullseye!
       </p>
-      <div class="player-panel">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 640px; margin: 0 auto 16px;">
+        <div class="player-panel">
           <div class="sec-label" style="text-align: center;" id="bullP1Name">SPIELER 1</div>
           <div id="bullUserResult" style="font-size: 28px; font-weight: 700;">-</div>
         </div>
@@ -145,20 +146,37 @@
         <div id="roundCounterInfo" style="font-size: 13px; font-weight: 700; color: var(--cream-dim);">Runde 1</div>
       </div>
 
-      <div class="scoreboard-grid" id="scoreboardGrid">
-        <!-- Spieler 1: Mensch -->
-        <div class="player-panel active-turn" id="panelUser">
-          <div class="player-header">
-            <div class="player-name"><span class="turn-dot"></span><span id="p1DisplayName">DU</span></div>
-            <div class="match-badges">
-              <span class="m-badge" id="userSetsBadge" style="display: none;">Sets: 0</span>
-              <span class="m-badge" id="userLegsBadge">Legs: 0</span>
+      <!-- Links Chalkboard User | Panel User | Panel Bot/P2 | Rechts Chalkboard Bot/P2 -->
+      <div class="match-stage" id="matchStage">
+
+        <!-- Chalkboard Links (Spieler 1 / Du) -->
+        <div class="side-chalkboard" id="chalkColUser">
+          <div>
+            <div class="cb-head">
+              <span>Punkte</span>
+              <span>Score</span>
+              <span></span>
             </div>
+            <div class="cb-body" id="chalkboardListUser"></div>
           </div>
-          <div id="userInLock" class="in-lock-badge" style="display: none;">DOUBLE IN GESPERRT</div>
-          <div class="remaining-score" id="userScore">501</div>
-          <div class="checkout-hint" id="userCheckoutHint"></div>
-          <div class="player-spacer-strip" aria-hidden="true"></div>
+          <div class="cb-foot" id="chalkFootUser"></div>
+        </div>
+
+        <!-- Spieler 1 / Du -->
+        <div class="player-panel active-turn" id="panelUser">
+          <div>
+            <div class="player-header">
+              <div class="player-name"><span class="turn-dot"></span><span id="p1DisplayName">DU</span></div>
+              <div class="match-badges">
+                <span class="m-badge" id="userSetsBadge" style="display: none;">Sets: 0</span>
+                <span class="m-badge" id="userLegsBadge">Legs: 0</span>
+              </div>
+            </div>
+            <div id="userInLock" class="in-lock-badge" style="display: none;">DOUBLE IN GESPERRT</div>
+            <div class="remaining-score" id="userScore">501</div>
+            <div class="checkout-hint" id="userCheckoutHint"></div>
+            <div class="player-spacer-strip" aria-hidden="true"></div>
+          </div>
           <div class="mini-stats-4">
             <div>Match AVG<strong id="userMatchAvg">0.0</strong></div>
             <div>Leg AVG<strong id="userLegAvg">0.0</strong></div>
@@ -167,38 +185,33 @@
           </div>
         </div>
 
-        <!-- Spieler 2: Bot / Ghost -->
+        <!-- Gegner: Bot / Ghost oder Spieler 2 -->
         <div class="player-panel" id="panelBot">
-          <div class="player-header">
-            <div class="player-name"><span class="turn-dot"></span><span id="botDisplayName">BOT (50 AVG)</span></div>
-            <div class="match-badges">
-              <span class="m-badge" id="botSetsBadge" style="display: none;">Sets: 0</span>
-              <span class="m-badge" id="botLegsBadge">Legs: 0</span>
+          <div>
+            <div class="player-header">
+              <div class="player-name"><span class="turn-dot"></span><span id="botDisplayName">BOT (50 AVG)</span></div>
+              <div class="match-badges">
+                <span class="m-badge" id="botSetsBadge" style="display: none;">Sets: 0</span>
+                <span class="m-badge" id="botLegsBadge">Legs: 0</span>
+              </div>
             </div>
-          </div>
-          <div id="botInLock" class="in-lock-badge" style="display: none;">DOUBLE IN GESPERRT</div>
-          <div class="remaining-score" id="botScore">501</div>
-          <div class="checkout-hint" id="botCheckoutHint"></div>
+            <div id="botInLock" class="in-lock-badge" style="display: none;">DOUBLE IN GESPERRT</div>
+            <div class="remaining-score" id="botScore">501</div>
+            <div class="checkout-hint" id="botCheckoutHint"></div>
 
-           <!-- Einzelpfeile für BOT / GHOST -->
-          <div class="bot-darts-strip" id="botDartsStrip">
-            <span class="bot-dart-pill" id="botDart1">-</span>
-            <span class="bot-dart-pill" id="botDart2">-</span>
-            <span class="bot-dart-pill" id="botDart3">-</span>
-          </div>
+            <!-- Einzelpfeile für BOT / GHOST (nur einmal!) -->
+            <div class="bot-darts-strip" id="botDartsStrip">
+              <span class="bot-dart-pill" id="botDart1">-</span>
+              <span class="bot-dart-pill" id="botDart2">-</span>
+              <span class="bot-dart-pill" id="botDart3">-</span>
+            </div>
 
-          <!-- Normale Pfeilanzeige für SPIELER 2 (im 2-Spieler-Modus) -->
-          <div class="bot-darts-strip" id="p2DartsStrip" style="display: none;">
-            <span class="bot-dart-pill" id="p2Dart1">-</span>
-            <span class="bot-dart-pill" id="p2Dart2">-</span>
-            <span class="bot-dart-pill" id="p2Dart3">-</span>
-          </div>
-
-          <!-- Einzelne geworfene Bot-Pfeile -->
-          <div class="bot-darts-strip">
-            <span class="bot-dart-pill" id="botDart1">-</span>
-            <span class="bot-dart-pill" id="botDart2">-</span>
-            <span class="bot-dart-pill" id="botDart3">-</span>
+            <!-- Normale Pfeilanzeige für SPIELER 2 (im 2-Spieler-Modus) -->
+            <div class="bot-darts-strip" id="p2DartsStrip" style="display: none;">
+              <span class="bot-dart-pill" id="p2Dart1">-</span>
+              <span class="bot-dart-pill" id="p2Dart2">-</span>
+              <span class="bot-dart-pill" id="p2Dart3">-</span>
+            </div>
           </div>
 
           <div class="mini-stats-3">
@@ -207,12 +220,26 @@
             <div>Letzte Aufn.<strong id="botLastTurn">-</strong></div>
           </div>
         </div>
+
+        <!-- Chalkboard Rechts (Bot / Spieler 2) -->
+        <div class="side-chalkboard" id="chalkColBot">
+          <div>
+            <div class="cb-head">
+              <span>Punkte</span>
+              <span>Score</span>
+              <span></span>
+            </div>
+            <div class="cb-body" id="chalkboardListBot"></div>
+          </div>
+          <div class="cb-foot" id="chalkFootBot"></div>
+        </div>
+
       </div>
 
       <!-- Aktuelle Aufnahme, Zurück zum letzten Wurf & Weiter-Button -->
       <div class="card">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <div class="sec-label" style="margin-bottom: 0;">AKTUELLE AUFNAHME (ZUM KORRIGIEREN ANKLICKEN)</div>
+          <div class="sec-label" style="margin-bottom: 0;">AKTUELLE AUFNAHME (ALLE PFEILE AUCH LEER ZUM KORRIGIEREN / NACHTRAGEN ANKLICKBAR)</div>
           <div id="turnStatusMessage" style="font-size: 14px; font-weight: 700; color: var(--accent-green-bright);">Dein Zug – wirf deine 3 Darts</div>
         </div>
 
@@ -236,32 +263,14 @@
             ↩ Zurück zum letzten Wurf
           </button>
 
-          <button type="button" class="next-turn-btn" id="manualNextBtn" onclick="confirmManualTurnAdvance()" style="display: none;">
-            Weiter (Zug abschließen) →
+          <button type="button" class="next-turn-btn" id="manualNextBtn" onclick="confirmManualTurnAdvance()">
+            Weiter →
           </button>
         </div>
       </div>
+    </section>
 
-<!-- Zweigeteiltes Chalkboard: Links DU, Rechts BOT -->
-      <div class="chalkboard-card">
-        <div class="sec-label" style="color: var(--accent-green-bright); margin-bottom: 4px;">
-          CHALKBOARD – LETZTE AUFNAHMEN (AKTUELLES LEG)
-        </div>
-        <div class="chalkboard-grid" id="chalkboardGrid">
-          <div class="chalk-col" id="chalkColUser">
-            <div class="chalk-col-title user">Player</div>
-            <div class="chalkboard-list" id="chalkboardListUser">
-              <div style="font-size: 13px; color: var(--cream-dim);">Noch keine Aufnahmen.</div>
-            </div>
-          </div>
-          <div class="chalk-col" id="chalkColBot">
-            <div class="chalk-col-title bot">Gegner</div>
-            <div class="chalkboard-list" id="chalkboardListBot">
-              <div style="font-size: 13px; color: var(--cream-dim);">Noch keine Aufnahmen.</div>
-            </div>
-          </div>
-        </div>
-      </div>
+  </div>
 
   <!-- Pfeilkorrektur-Modal -->
   <div class="modal-bg" id="corrModal">
@@ -273,7 +282,7 @@
     </div>
   </div>
 
-  <!-- Endstatistik-Popup (hier wird der AVG immer wieder vollständig eingeblendet!) -->
+  <!-- Endstatistik-Popup -->
   <div class="modal-bg" id="endMatchModal">
     <div class="modal-card">
       <div class="sec-label" style="text-align: center; color: var(--accent-gold);" id="endMatchSub">SPIEL BEENDET</div>

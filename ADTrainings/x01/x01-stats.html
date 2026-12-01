@@ -5,6 +5,119 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>X01 Match Statistik</title>
   <link rel="stylesheet" href="x01.css">
+  <style>
+    .filter-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .filter-tab {
+      appearance: none;
+      -webkit-appearance: none;
+      padding: 8px 16px;
+      border-radius: 5px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #1e2229;
+      color: #a89f8e;
+      border: 1px solid #2c313a;
+      transition: 0.16s ease;
+    }
+    .filter-tab:hover {
+      border-color: #f4ecdc;
+      color: #f4ecdc;
+    }
+    .filter-tab.active {
+      background: #1e824c;
+      border-color: #4cd987;
+      color: #ffffff;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+    @media (max-width: 820px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 520px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: #1e2229;
+      border: 1px solid #2c313a;
+      border-radius: 8px;
+      padding: 16px 14px;
+      text-align: center;
+    }
+    .kpi-title {
+      font-size: 11px;
+      color: #a89f8e;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 700;
+      color: #f4ecdc;
+      line-height: 1.15;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: #a89f8e;
+      margin-top: 6px;
+    }
+
+    .stat-row {
+      background: #16191e;
+      border: 1px solid #2c313a;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      text-align: left;
+    }
+    .stat-row.win { border-left: 5px solid #4cd987; }
+    .stat-row.loss { border-left: 5px solid #c92a2a; }
+    .stat-row.solo { border-left: 5px solid #5ea8ff; }
+
+    .chart-wrap {
+      margin-top: 18px;
+      background: #1e2229;
+      border: 1px solid #2c313a;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .chart-canvas {
+      width: 100%;
+      height: 260px;
+      display: block;
+    }
+  </style>
 </head>
 <body>
   <div class="app">
@@ -15,7 +128,7 @@
 
       <div class="header-actions">
         <a href="x01.html" class="hdr-btn">Zurück zu X01</a>
-        <button class="hdr-btn" onclick="clearX01Stats()">Chronik löschen</button>
+        <button type="button" class="hdr-btn" onclick="clearX01Stats()">Chronik löschen</button>
         <a href="../index.html" class="hdr-btn">Startseite</a>
       </div>
     </header>
@@ -33,6 +146,16 @@
       </div>
 
       <div class="kpi-grid" id="kpiGrid501"></div>
+
+      <div class="chart-wrap">
+        <div class="chart-header">
+          <div class="sec-label" style="margin-bottom: 0; color: var(--accent-gold);">
+            TAGESVERLAUF 3-DART-AVG (X: TAGE FORTSCHREITEND • Y: 3D-AVG DES TAGES)
+          </div>
+          <div id="dailyAvgChartMeta" style="font-size: 12px; color: var(--cream-dim);"></div>
+        </div>
+        <canvas id="dailyAvgCanvas" class="chart-canvas"></canvas>
+      </div>
     </section>
 
     <div class="sec-label" style="margin-bottom: 10px;">GESPIELTE MATCHES &amp; SOLO-SESSIONS (ALLE VARIANTEN)</div>
@@ -44,20 +167,174 @@
     let all501Legs = [];
     let currentLimit = 100;
 
-    window.onload = () => {
+    function load501Legs() {
       const legHistory = JSON.parse(localStorage.getItem("x01LegHistory") || "[]");
-      // Strikt nur 501-Legs für die obere Übersicht filtern
-      all501Legs = legHistory.filter(l => Number(l.startPoints) === 501);
+      return legHistory.filter(l => {
+        if (l.startPoints === undefined || l.startPoints === null) return true;
+        return Number(l.startPoints) === 501;
+      });
+    }
 
+    document.addEventListener("DOMContentLoaded", () => {
+      all501Legs = load501Legs();
       render501Dashboard(currentLimit);
       renderMatchList();
-    };
+    });
+
+    window.addEventListener("resize", () => {
+      if (all501Legs.length > 0) {
+        renderDailyAvgChart(all501Legs.slice(-currentLimit));
+      }
+    });
 
     function setLegWindow(limit, btn) {
       currentLimit = limit;
       document.querySelectorAll(".filter-tab").forEach(t => t.classList.remove("active"));
       btn.classList.add("active");
       render501Dashboard(limit);
+    }
+
+    function getDayKey(ts) {
+      const d = new Date(ts || Date.now());
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDayLabel(dayKey) {
+      const [y, m, d] = dayKey.split("-");
+      return `${d}.${m}.${y.slice(2)}`;
+    }
+
+    function buildDailyAvgSeries(legsSlice) {
+      const sorted = [...legsSlice].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+      const byDay = new Map();
+
+      sorted.forEach(l => {
+        const key = getDayKey(l.timestamp);
+        if (!byDay.has(key)) {
+          byDay.set(key, { dayKey: key, points: 0, darts: 0, legsCount: 0 });
+        }
+        const entry = byDay.get(key);
+        entry.points += Number(l.userPoints || 0);
+        entry.darts += Number(l.userDarts || 0);
+        entry.legsCount += 1;
+      });
+
+      return Array.from(byDay.values()).map(d => ({
+        dayKey: d.dayKey,
+        label: formatDayLabel(d.dayKey),
+        avg: d.darts > 0 ? Number(((d.points / d.darts) * 3).toFixed(1)) : 0,
+        legsCount: d.legsCount
+      }));
+    }
+
+    function renderDailyAvgChart(legsSlice) {
+      const canvas = document.getElementById("dailyAvgCanvas");
+      const meta = document.getElementById("dailyAvgChartMeta");
+      if (!canvas) return;
+
+      const series = buildDailyAvgSeries(legsSlice);
+      if (series.length === 0) {
+        meta.textContent = "Keine Tagesdaten";
+        return;
+      }
+
+      meta.textContent = `${series.length} Tag(e) im ausgewählten Zeitraum`;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(300, rect.width || 800);
+      const height = Math.max(180, rect.height || 260);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      const padLeft = 46;
+      const padRight = 22;
+      const padTop = 22;
+      const padBottom = 38;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      const values = series.map(s => s.avg);
+      const minVal = Math.max(0, Math.floor((Math.min(...values) - 5) / 5) * 5);
+      const maxVal = Math.max(minVal + 20, Math.ceil((Math.max(...values) + 5) / 5) * 5);
+      const span = Math.max(1, maxVal - minVal);
+
+      const steps = 4;
+      ctx.font = "700 11px 'Chakra Petch', sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i <= steps; i++) {
+        const val = minVal + (span * i) / steps;
+        const y = padTop + plotH - ((val - minVal) / span) * plotH;
+
+        ctx.strokeStyle = "rgba(244, 236, 220, 0.12)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(padLeft + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#a89f8e";
+        ctx.fillText(val.toFixed(0), padLeft - 8, y);
+      }
+
+      const coords = series.map((pt, idx) => {
+        const x = series.length === 1
+          ? padLeft + plotW / 2
+          : padLeft + (idx / (series.length - 1)) * plotW;
+        const y = padTop + plotH - ((pt.avg - minVal) / span) * plotH;
+        return { x, y, pt };
+      });
+
+      if (coords.length > 1) {
+        const grad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+        grad.addColorStop(0, "rgba(224, 168, 46, 0.28)");
+        grad.addColorStop(1, "rgba(224, 168, 46, 0.0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(coords[0].x, padTop + plotH);
+        coords.forEach(c => ctx.lineTo(c.x, c.y));
+        ctx.lineTo(coords[coords.length - 1].x, padTop + plotH);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = "#e0a82e";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      coords.forEach((c, idx) => {
+        if (idx === 0) ctx.moveTo(c.x, c.y);
+        else ctx.lineTo(c.x, c.y);
+      });
+      ctx.stroke();
+
+      const maxXLabels = Math.max(2, Math.floor(plotW / 72));
+      const labelStep = Math.ceil(coords.length / maxXLabels);
+
+      coords.forEach((c, idx) => {
+        ctx.fillStyle = "#4cd987";
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#f4ecdc";
+        ctx.font = "700 11px 'Chakra Petch', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(c.pt.avg.toFixed(1), c.x, c.y - 11);
+
+        if (idx % labelStep === 0 || idx === coords.length - 1) {
+          ctx.fillStyle = "#a89f8e";
+          ctx.fillText(c.pt.label, c.x, padTop + plotH + 16);
+        }
+      });
     }
 
     function render501Dashboard(limit) {
@@ -74,40 +351,34 @@
             </div>
           </div>
         `;
+        renderDailyAvgChart([]);
         return;
       }
 
-      // Die letzten N 501-Legs auswählen
       const slice = all501Legs.slice(-limit);
 
       const sumPoints = slice.reduce((s, l) => s + (l.userPoints || 0), 0);
       const sumDarts = slice.reduce((s, l) => s + (l.userDarts || 0), 0);
       const avg3Dart = sumDarts > 0 ? ((sumPoints / sumDarts) * 3).toFixed(1) : "0.0";
 
-      // First-9-Average
       const sumF9Pts = slice.reduce((s, l) => s + (l.first9Points || 0), 0);
       const sumF9Darts = slice.reduce((s, l) => s + (l.first9Darts || 0), 0);
       const avgFirst9 = sumF9Darts > 0 ? ((sumF9Pts / sumF9Darts) * 3).toFixed(1) : avg3Dart;
 
-      // Siegquote (nur Legs gegen Bot/Ghost zählen für Sieg/Niederlage)
       const vsBotLegs = slice.filter(l => !l.isSolo && l.won !== null);
       const wonLegs = vsBotLegs.filter(l => l.won === true).length;
       const winRate = vsBotLegs.length > 0 ? ((wonLegs / vsBotLegs.length) * 100).toFixed(1) + "%" : "-";
 
-      // Checkout-Quote (erfolgreiche Checkouts / Darts auf Doppel)
       const checkoutsHit = slice.reduce((s, l) => s + (l.checkoutHit || 0), 0);
       const doubleAttempts = slice.reduce((s, l) => s + (l.doubleAttempts || 0), 0);
       const checkoutRate = doubleAttempts > 0 ? ((checkoutsHit / doubleAttempts) * 100).toFixed(1) + "%" : "0.0%";
 
-      // Bestes Leg (wenigste Darts bei eigenem Checkout)
       const wonDartsArr = slice.filter(l => l.checkedOut && l.userDarts > 0).map(l => l.userDarts);
       const bestLegDarts = wonDartsArr.length > 0 ? `${Math.min(...wonDartsArr)} Darts` : "-";
 
-      // Höchstes Finish
       const checksArr = slice.map(l => l.checkoutValue || 0);
       const highestCheck = Math.max(0, ...checksArr);
 
-      // 100+ und 140+ im Zeitraum
       const count100 = slice.reduce((s, l) => s + (l.count100Plus || 0), 0);
       const count140 = slice.reduce((s, l) => s + (l.count140Plus || 0), 0);
 
@@ -148,10 +419,13 @@
           <div class="kpi-sub">Höchstes Finish: ${highestCheck > 0 ? highestCheck : "-"}</div>
         </div>
       `;
+
+      renderDailyAvgChart(slice);
     }
 
     function renderMatchList() {
       const list = document.getElementById("matchHistoryList");
+      list.innerHTML = "";
       const history = JSON.parse(localStorage.getItem("x01MatchHistory") || "[]");
 
       if (history.length === 0) {
@@ -164,15 +438,16 @@
         const row = document.createElement("div");
         const statusClass = g.isSolo ? "solo" : (g.won ? "win" : "loss");
         const outcomeLabel = g.isSolo ? "SOLO" : (g.won ? "SIEG" : "NIEDERLAGE");
+        const modeLabel = (g.inOutMode || "double_out").replaceAll("_", " ").toUpperCase();
 
         row.className = "stat-row " + statusClass;
         row.innerHTML = `
           <div>
             <div style="font-size: 12px; color: var(--cream-dim); margin-bottom: 4px;">
-              ${g.date} • ${g.startPoints} (${g.inOutMode.replaceAll("_", " ").toUpperCase()})
+              ${g.date || "-"} • ${g.startPoints || 501} (${modeLabel})
             </div>
             <div style="font-size: 18px; font-weight: 700; color: var(--cream);">
-              ${outcomeLabel} (${g.resultText}) • ${g.opponent}
+              ${outcomeLabel} (${g.resultText || "-"}) • ${g.opponent || "-"}
             </div>
             <div style="font-size: 13px; color: var(--cream-dim); margin-top: 4px;">
               Checkout-Quote: ${Number(g.checkoutPct || 0).toFixed(1)}% • 100+: ${g.count100Plus || 0} • 140+: ${g.count140Plus || 0} • 180er: ${g.count180 || 0} • Bester Check: ${g.bestCheckout || "-"}
