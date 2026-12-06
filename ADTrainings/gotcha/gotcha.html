@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gotcha – Dart Training Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="gotcha.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <div class="title-row">
+        <span class="badge-tag">01-AUFBAU • SOFORT-KILL</span>
+        <h1>GOTCHA</h1>
+      </div>
+      <p class="subtitle">VON NULL HOCHSPIELEN • GEGNER-PUNKTE TREFFEN = RESET AUF 0 • EXAKT INS ZIEL</p>
+
+      <div class="header-actions">
+        <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
+        <button type="button" class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
+        <button type="button" class="hdr-btn" onclick="openSetupScreen()">Setup</button>
+        <button type="button" class="hdr-btn" onclick="changeBoardIp()">IP</button>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <!-- SETUP -->
+    <section id="setupScreen" class="card">
+      <div class="sec-label">1. Spieleranzahl (2 bis 6)</div>
+      <div class="count-grid" id="playerCountGrid"></div>
+
+      <div class="sec-label">2. Zielpunktzahl wählen</div>
+      <div class="target-grid" id="targetPresetGrid">
+        <div class="choice-tile" data-target="201" onclick="selectTargetPreset(201, this)">201 PUNKTE</div>
+        <div class="choice-tile selected" data-target="301" onclick="selectTargetPreset(301, this)">301 PUNKTE</div>
+        <div class="choice-tile" data-target="501" onclick="selectTargetPreset(501, this)">501 PUNKTE</div>
+        <div class="choice-tile" data-target="custom" onclick="selectTargetPreset('custom', this)">INDIVIDUELL PRO SPIELER</div>
+      </div>
+
+      <div class="sec-label">3. Spielregeln &amp; Hausregeln</div>
+      <div class="rules-grid">
+        <div class="rule-box">
+          <span>KILL-REGEL</span>
+          <select id="killRuleSelect">
+            <option value="any" selected>Alle Gegner (jeder exakte Treffer killt)</option>
+            <option value="behind">Kill nur von hinten (nur Gegner vor dir)</option>
+          </select>
+        </div>
+
+        <div class="rule-box">
+          <span>BUST-REGEL BEI ÜBERWERFEN</span>
+          <select id="bustRuleSelect">
+            <option value="reset_turn" selected>Standard: Aufnahme verfällt (zurück auf Rundenstart)</option>
+            <option value="subtract_over">Hausregel: Überwurf wird abgezogen</option>
+          </select>
+        </div>
+
+        <div class="rule-box">
+          <span>SPIELMODUS</span>
+          <select id="teamModeSelect" onchange="renderNameInputs()">
+            <option value="solo" selected>Einzelspieler (Jeder gegen jeden)</option>
+            <option value="teams">Team-Gotcha (2er-Teams, ab 4 Spielern)</option>
+          </select>
+        </div>
+
+        <div class="rule-box">
+          <span>RUNDENLIMIT (0 = UNBEGRENZT)</span>
+          <input type="number" id="maxRoundsInput" min="0" max="50" value="0">
+        </div>
+      </div>
+
+      <div class="sec-label">4. Spielernamen &amp; Zielwerte</div>
+      <div class="names-grid" id="playerNamesGrid"></div>
+
+      <button type="button" class="start-btn" onclick="startGotchaGame()">Gotcha starten ▶</button>
+    </section>
+
+    <!-- LIVE SPIEL -->
+    <section id="gameScreen" style="display: none;">
+      <div class="card top-status-bar">
+        <div id="gameFormatBanner" class="format-info">GOTCHA • ZIEL: 301</div>
+        <div id="roundBanner" class="round-info">RUNDE 1</div>
+        <div id="activeTurnBanner" class="active-turn-info">Am Zug: Spieler 1</div>
+      </div>
+
+      <!-- Kachel-Raster (max. 2 nebeneinander) -->
+      <div class="players-grid-2col" id="playersGrid"></div>
+
+      <!-- Aktuelle Aufnahme & Steuerung -->
+      <div class="card">
+        <div class="turn-header-row">
+          <div class="sec-label" style="margin-bottom: 0;">AKTUELLE AUFNAHME (ZUM KORRIGIEREN / NACHTRAGEN ANKLICKEN)</div>
+          <div id="turnLiveSummary" class="turn-live-summary">Aufnahme: +0 Pkt</div>
+        </div>
+
+        <div id="killFeedBanner" class="kill-feed-banner" style="display: none;"></div>
+
+        <div class="throws-row">
+          <div class="throw-box" onclick="openCorrection(0)">
+            <div class="sec-label" style="text-align: center;">1. DART</div>
+            <div id="throw1" class="throw-val">-</div>
+            <div id="throwPts1" class="throw-sub">0 Pkt</div>
+          </div>
+          <div class="throw-box" onclick="openCorrection(1)">
+            <div class="sec-label" style="text-align: center;">2. DART</div>
+            <div id="throw2" class="throw-val">-</div>
+            <div id="throwPts2" class="throw-sub">0 Pkt</div>
+          </div>
+          <div class="throw-box" onclick="openCorrection(2)">
+            <div class="sec-label" style="text-align: center;">3. DART</div>
+            <div id="throw3" class="throw-val">-</div>
+            <div id="throwPts3" class="throw-sub">0 Pkt</div>
+          </div>
+        </div>
+
+        <div class="turn-controls-bar">
+          <button type="button" class="hdr-btn" id="undoBtn" onclick="undoLastAction()" disabled>
+            ↩ Zurück zum letzten Wurf
+          </button>
+
+          <button type="button" class="next-turn-btn" id="nextTurnBtn" onclick="manualAdvanceTurn()">
+            Weiter →
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Pfeilkorrektur-Modal -->
+  <div class="modal-bg" id="corrModal" onclick="if(event.target===this) closeCorrection()">
+    <div class="modal-card">
+      <div class="sec-label" style="text-align: center; color: var(--accent-gold);" id="corrModalTitle">DART KORRIGIEREN</div>
+      <div class="corr-num-grid" id="corrNumGrid"></div>
+      <div class="corr-mult-row" id="corrMultRow"></div>
+      <button type="button" class="hdr-btn" style="margin-top: 16px;" onclick="closeCorrection()">Abbrechen</button>
+    </div>
+  </div>
+
+  <!-- Sieger-Modal -->
+  <div class="modal-bg" id="winModal">
+    <div class="modal-card">
+      <div class="sec-label" style="text-align: center; color: var(--accent-gold);" id="winModalSub">ZIEL ERREICHT</div>
+      <h2 class="win-headline" id="winModalTitle">SPIELER 1 GEWINNT!</h2>
+      <p id="winModalReason" class="win-reason"></p>
+      <div id="winStandings" class="win-standings"></div>
+      <div class="win-actions">
+        <button type="button" class="start-btn" style="font-size: 15px; padding: 13px 26px;" onclick="startGotchaGame()">Neues Spiel</button>
+        <button type="button" class="hdr-btn" onclick="openSetupScreen()">Setup</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="gotcha.js"></script>
+</body>
+</html>
