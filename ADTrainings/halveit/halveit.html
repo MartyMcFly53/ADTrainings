@@ -133,24 +133,23 @@
             </div>
         </section>
 
-        <section class="board-layout">
-            <!-- Linke Spalte: Runden- & Punkte-Tafel -->
-            <div class="matrix-panel">
-                <div class="panel-header-row">
-                    <span class="panel-title">RUNDENTAFEL &amp; PUNKTE</span>
+        <!-- Große Spieler-Kacheln (ohne Herzen) -->
+        <section class="matrix-panel" style="margin-bottom: 18px;">
+            <div class="panel-header-row">
+                <span class="panel-title">SPIELER &amp; PUNKTESTAND</span>
+                <div class="panel-controls">
                     <button type="button" id="donTurnBtn" class="don-turn-btn" onclick="toggleTurnDoubleOrNothing()">
                         ⚡ DOUBLE OR NOTHING
                     </button>
-                </div>
-
-                <div class="scoreboard-cards" id="playersScoreCards"></div>
-
-                <div class="rounds-table-wrap">
-                    <table class="rounds-table" id="roundsTable"></table>
+                    <button type="button" id="undoBtn" class="ctrl-btn" onclick="undoLastAction()">↩ Zurück</button>
+                    <button type="button" class="ctrl-btn primary" onclick="manualAdvanceTurn()">Weiter →</button>
                 </div>
             </div>
+            <div class="scoreboard-cards" id="playersScoreCards"></div>
+        </section>
 
-            <!-- Rechte Spalte: Aktuelle Aufnahme, Korrektur & Steuerung -->
+        <!-- Untere Zone: Aktuelle Aufnahme (mit Korrektur) + Drehbare Rundentafel-Walze -->
+        <section class="bottom-grid">
             <div class="turn-panel">
                 <div class="turn-header">
                     <span class="panel-title">AKTUELLE AUFNAHME</span>
@@ -176,14 +175,26 @@
                     Rundenpunkte: <strong>0</strong> • Aktueller Stand: <strong>0</strong>
                 </div>
 
-                <div class="controls-bar">
-                    <button type="button" id="undoBtn" class="ctrl-btn" onclick="undoLastAction()">↩ Zurück</button>
-                    <button type="button" class="ctrl-btn primary" onclick="manualAdvanceTurn()">Weiter →</button>
+                <div class="help-note">
+                    Klicke auf einen Dart-Slot, um einen Wurf zu korrigieren oder nachzutragen.
+                </div>
+            </div>
+
+            <!-- Drehbare Rundentafel-Walze (kompakt, nicht lang) -->
+            <div class="table-roller-panel">
+                <div class="roller-header">
+                    <span class="panel-title">RUNDENTAFEL-WALZE</span>
+                    <div class="roller-controls">
+                        <button type="button" class="roller-step-btn" onclick="spinTableRoller(-1)" title="Nach oben drehen">▲</button>
+                        <button type="button" class="roller-step-btn" onclick="spinTableRoller(1)" title="Nach unten drehen">▼</button>
+                        <button type="button" class="roller-step-btn sync" onclick="syncTableRollerToActive()">Aktive</button>
+                    </div>
                 </div>
 
-                <div class="help-note">
-                    Tipp: Klicke auf einen Dart-Slot, um einen Wurf vor dem Pfeile-Ziehen zu korrigieren oder nachzutragen.
+                <div class="table-roller-viewport" id="tableRollerViewport">
+                    <div class="table-roller-track" id="tableRollerTrack"></div>
                 </div>
+                <div class="roller-hint">Ziehen, scrollen oder ▲/▼ klicken, um die Rundentafel zu drehen.</div>
             </div>
         </section>
     </main>

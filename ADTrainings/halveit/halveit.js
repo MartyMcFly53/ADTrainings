@@ -73,7 +73,8 @@ let state = {
     waitingForTakeout: false,
     processedThrowCount: 0,
     bannerTitle: "",
-    bannerSub: ""
+    bannerSub: "",
+    rollerOffsetIndex: 0
 };
 
 let undoStack = [];
@@ -180,6 +181,7 @@ function initSetup() {
     renderCustomSelectedChips();
     renderNameInputs();
     updateDonConfigChip();
+    initTableRollerInteractions();
 }
 
 function renderPlayerCountTiles() {
@@ -353,6 +355,7 @@ function startHalveItGame() {
     state.turnLocked = false;
     state.waitingForTakeout = false;
     state.processedThrowCount = 0;
+    state.rollerOffsetIndex = 0;
     state.players = [];
 
     for (let i = 0; i < config.playerCount; i++) {
@@ -376,7 +379,7 @@ function restartSameSetup() {
     startHalveItGame();
 }
 
-/* ---------- Stromzähler-Walze ---------- */
+/* ---------- Stromzähler-Walze (Ziele) ---------- */
 function buildDrumSlots() {
     const track = document.getElementById("targetDrumTrack");
     if (!track) return;
@@ -395,10 +398,9 @@ function updateTargetDrum() {
     if (!track || !viewport) return;
 
     const firstSlot = track.querySelector(".drum-slot");
-    const slotWidth = firstSlot ? firstSlot.offsetWidth : 176;
+    const slotWidth = firstSlot ? firstSlot.offsetWidth : 184;
     const activeRound = Math.min(state.roundIndex, state.targets.length - 1);
 
-    // Verschiebt die Schiene so, dass activeRound exakt mittig im Rahmen sitzt
     const offsetPx = -(activeRound * slotWidth + slotWidth / 2);
     track.style.transform = `translateX(${offsetPx}px)`;
 
@@ -423,8 +425,79 @@ function updateTargetDrum() {
 }
 
 window.addEventListener("resize", () => {
-    if (state.phase === "playing") updateTargetDrum();
+    if (state.phase === "playing") {
+        updateTargetDrum();
+        applyTableRollerTransform(false);
+    }
 });
+
+/* ---------- Drehbare Rundentafel-Walze ---------- */
+function getMaxRollerOffset() {
+    return Math.max(0, state.targets.length - 3);
+}
+
+function spinTableRoller(delta) {
+    const maxOff = getMaxRollerOffset();
+    state.rollerOffsetIndex = Math.max(0, Math.min(maxOff, state.rollerOffsetIndex + delta));
+    applyTableRollerTransform(false);
+}
+
+function syncTableRollerToActive() {
+    const maxOff = getMaxRollerOffset();
+    state.rollerOffsetIndex = Math.max(0, Math.min(maxOff, state.roundIndex - 1));
+    applyTableRollerTransform(false);
+}
+
+function applyTableRollerTransform(isDragging, extraPx = 0) {
+    const track = document.getElementById("tableRollerTrack");
+    if (!track) return;
+    track.classList.toggle("dragging", Boolean(isDragging));
+    const rowH = 52;
+    const y = -(state.rollerOffsetIndex * rowH) + extraPx;
+    track.style.transform = `translateY(${y}px)`;
+}
+
+function initTableRollerInteractions() {
+    const viewport = document.getElementById("tableRollerViewport");
+    if (!viewport) return;
+
+    viewport.addEventListener("wheel", (e) => {
+        if (state.phase !== "playing") return;
+        e.preventDefault();
+        spinTableRoller(e.deltaY > 0 ? 1 : -1);
+    }, { passive: false });
+
+    let dragging = false;
+    let startY = 0;
+    let currentDeltaPx = 0;
+
+    viewport.addEventListener("pointerdown", (e) => {
+        if (state.phase !== "playing") return;
+        dragging = true;
+        startY = e.clientY;
+        currentDeltaPx = 0;
+        viewport.setPointerCapture(e.pointerId);
+    });
+
+    viewport.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        currentDeltaPx = e.clientY - startY;
+        applyTableRollerTransform(true, currentDeltaPx);
+    });
+
+    const finishDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        const rowH = 52;
+        const stepShift = -Math.round(currentDeltaPx / rowH);
+        const maxOff = getMaxRollerOffset();
+        state.rollerOffsetIndex = Math.max(0, Math.min(maxOff, state.rollerOffsetIndex + stepShift));
+        applyTableRollerTransform(false, 0);
+    };
+
+    viewport.addEventListener("pointerup", finishDrag);
+    viewport.addEventListener("pointercancel", finishDrag);
+}
 
 /* ---------- Dart-Auswertung ---------- */
 function parseDartData(dart) {
@@ -547,7 +620,8 @@ function createSnapshot() {
         waitingForTakeout: false,
         processedThrowCount: state.processedThrowCount,
         bannerTitle: state.bannerTitle,
-        bannerSub: state.bannerSub
+        bannerSub: state.bannerSub,
+        rollerOffsetIndex: state.rollerOffsetIndex
     };
 }
 
@@ -611,6 +685,7 @@ function manualAdvanceTurn() {
 }
 
 function finalizeTurnAndAdvance() {
+    const prevRound = state.roundIndex;
     pushUndo();
 
     const player = state.players[state.activeIdx];
@@ -643,6 +718,10 @@ function finalizeTurnAndAdvance() {
     } else {
         state.activeIdx = 0;
         state.roundIndex++;
+    }
+
+    if (state.roundIndex !== prevRound && state.roundIndex < state.targets.length) {
+        state.rollerOffsetIndex = Math.max(0, Math.min(getMaxRollerOffset(), state.roundIndex - 1));
     }
 
     state.currentDarts = [];
@@ -807,7 +886,6 @@ function updateUI() {
     if (donTag) donTag.style.display = state.doubleOrNothingActive ? "inline-block" : "none";
     if (centerFrame) centerFrame.classList.toggle("don-mode", state.doubleOrNothingActive);
 
-    // Stromzähler-Walze um eine Position weiterdrehen & Fokus setzen
     updateTargetDrum();
 
     document.getElementById("boardActionTitle").textContent = state.bannerTitle;
@@ -819,45 +897,70 @@ function updateUI() {
     donBtn.classList.toggle("active", state.doubleOrNothingActive);
     donBtn.disabled = state.currentDarts.length > 0 || state.turnLocked;
 
-    document.getElementById("playersScoreCards").innerHTML = state.players.map((p, idx) => `
-        <div class="p-score-card${idx === state.activeIdx ? " active" : ""}">
-            <div class="p-score-name" style="color:${p.color};">${p.name}</div>
-            <div class="p-score-pts">${p.score}</div>
-        </div>
-    `).join("");
+    const baseRoundPts = state.currentDarts.reduce((s, d) => s + d.pts, 0);
+    const previewPts = baseRoundPts * (state.doubleOrNothingActive ? 2 : 1);
 
-    const headCols = state.players.map(p => `<th>${p.name}</th>`).join("");
-    const bodyRows = state.targets.map((t, rIdx) => {
-        const isCurrent = rIdx === state.roundIndex && state.phase === "playing";
-        const cells = state.players.map(p => {
-            const val = p.roundScores[rIdx];
-            if (val === null || val === undefined) return `<td>-</td>`;
-            const cls = String(val).startsWith("+") ? "cell-hit" : "cell-halved";
-            return `<td class="${cls}">${val}</td>`;
-        }).join("");
+    // Große Spieler-Kacheln (ohne Herzen)
+    document.getElementById("playersScoreCards").innerHTML = state.players.map((p, idx) => {
+        const isActive = idx === state.activeIdx && state.phase === "playing";
+        const lastCompleted = [...p.roundScores].reverse().find(v => v !== null && v !== undefined);
+        const lastCls = lastCompleted ? (String(lastCompleted).startsWith("+") ? "hit" : "halved") : "";
+        const lastText = lastCompleted ? `Letzte: ${lastCompleted}` : "Bereit";
+        const liveGain = isActive && previewPts > 0 ? `<span class="p-round-preview">+${previewPts}</span>` : "";
+
         return `
-            <tr class="${isCurrent ? "current-round-row" : ""}">
-                <td class="target-cell">R${rIdx + 1}: ${t.label}</td>
-                ${cells}
-            </tr>
+            <div class="p-score-card${isActive ? " active" : ""}">
+                <div class="p-card-top">
+                    <div class="p-score-name" style="color:${p.color};">${p.name}</div>
+                    ${isActive ? `<span class="p-active-tag">AM ZUG</span>` : ""}
+                </div>
+                <div class="p-card-mid">
+                    <div>
+                        <span class="p-score-pts">${p.score}</span><span class="p-score-unit">PKT</span>
+                    </div>
+                    ${liveGain}
+                </div>
+                <div class="p-last-row">
+                    <span>Runde ${Math.min(state.roundIndex + 1, state.targets.length)}/${state.targets.length}</span>
+                    <span class="${lastCls}">${lastText}</span>
+                </div>
+            </div>
         `;
     }).join("");
 
-    document.getElementById("roundsTable").innerHTML = `
-        <thead><tr><th>Ziel</th>${headCols}</tr></thead>
-        <tbody>${bodyRows}</tbody>
-    `;
-
+    // Aktuelle Aufnahme (3 Dart-Slots mit Korrektur)
     for (let i = 0; i < 3; i++) {
         const d = state.currentDarts[i];
         document.getElementById(`dartVal${i}`).textContent = d ? d.label : "-";
     }
 
-    const baseRoundPts = state.currentDarts.reduce((s, d) => s + d.pts, 0);
-    const multFactor = state.doubleOrNothingActive ? 2 : 1;
-    const previewPts = baseRoundPts * multFactor;
     document.getElementById("turnSummaryBox").innerHTML =
         `Rundenpunkte: <strong>${previewPts}</strong> • Aktueller Stand: <strong>${activePlayer.score}</strong>`;
+
+    // Drehbare Rundentafel-Walze
+    const colTemplate = `92px repeat(${state.players.length}, minmax(74px, 1fr))`;
+    const rollerTrack = document.getElementById("tableRollerTrack");
+    rollerTrack.innerHTML = state.targets.map((t, rIdx) => {
+        const isCurrent = rIdx === state.roundIndex && state.phase === "playing";
+        const cellsHtml = state.players.map(p => {
+            const val = p.roundScores[rIdx];
+            if (val === null || val === undefined) {
+                return `<div class="roller-cell">-</div>`;
+            }
+            const cls = String(val).startsWith("+") ? "hit" : "halved";
+            return `<div class="roller-cell ${cls}">${val}</div>`;
+        }).join("");
+
+        return `
+            <div class="roller-row${isCurrent ? " is-active-round" : ""}" style="grid-template-columns:${colTemplate};">
+                <div class="roller-target">R${rIdx + 1}: ${t.label}</div>
+                ${cellsHtml}
+            </div>
+        `;
+    }).join("");
+
+    state.rollerOffsetIndex = Math.max(0, Math.min(getMaxRollerOffset(), state.rollerOffsetIndex));
+    applyTableRollerTransform(false, 0);
 
     document.getElementById("undoBtn").disabled = undoStack.length === 0;
 }
