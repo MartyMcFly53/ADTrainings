@@ -32,6 +32,7 @@ function saveNamesToStorage(names) {
 let config = {
     playerCount: 3,
     targetMode: 301, // 201 | 301 | 501 | "custom"
+    finishRule: "straight", // "straight" | "double_out"
     killRule: "any", // "any" | "behind"
     bustRule: "reset_turn", // "reset_turn" | "subtract_over"
     teamMode: "solo", // "solo" | "teams"
@@ -46,7 +47,7 @@ let state = {
     activeIdx: 0,
     turnStartScore: 0,
     participants: [], // { name, score, target, color, justKilled }
-    currentDarts: [], // { rawName, points, killNames }
+    currentDarts: [], // { rawName, num, mult, points, killNames }
     turnLocked: false,
     waitingForTakeout: false,
     processedThrowCount: 0,
@@ -215,6 +216,7 @@ function openSetupScreen() {
 
 function startGotchaGame() {
     syncNameInputs();
+    config.finishRule = document.getElementById("finishRuleSelect").value;
     config.killRule = document.getElementById("killRuleSelect").value;
     config.bustRule = document.getElementById("bustRuleSelect").value;
     config.teamMode = document.getElementById("teamModeSelect").value;
@@ -314,6 +316,10 @@ function parseDartData(dart) {
     return { rawName: "MISS", num: 0, mult: 0, points: 0 };
 }
 
+function isDoubleFinishDart(parsed) {
+    return parsed.mult === 2 && ((parsed.num >= 1 && parsed.num <= 20) || parsed.num === 25);
+}
+
 /* ---------- Undo ---------- */
 function createSnapshot() {
     return {
@@ -345,14 +351,13 @@ function undoLastAction() {
     updateUI();
 }
 
-/* ---------- Kernlogik: Sofort-Kill bei Pfeil 1/2/3 & normales Weiterspielen ---------- */
+/* ---------- Kernlogik: Sofort-Kill bei Pfeil 1/2/3 & Double Out ---------- */
 function checkAndApplyInstantKills(throwerIdx, scoreBeforeDart, newScore) {
     const killedNames = [];
     state.participants.forEach((other, idx) => {
         if (idx === throwerIdx) return;
         if (other.score <= 0 || other.score !== newScore) return;
 
-        // Hausregel "Kill nur von hinten": Werfer musste vor dem Wurf hinter dem Gegner liegen
         if (config.killRule === "behind" && scoreBeforeDart >= other.score) {
             return;
         }
@@ -372,26 +377,43 @@ function processGotchaDart(dart, skipSnapshot = false) {
     if (!skipSnapshot) pushUndoSnapshot();
 
     const parsed = parseDartData(dart);
-    const active = state.players ? state.players[state.activeIdx] : state.participants[state.activeIdx];
+    const active = state.participants[state.activeIdx];
     const scoreBeforeDart = active.score;
     const tentativeScore = scoreBeforeDart + parsed.points;
     const dartNumber = state.currentDarts.length + 1;
 
-    // 1. Exakter Sieg auf die Zielpunktzahl
+    // 1. Exakter Sieg auf die Zielpunktzahl (mit optionalem Double Out)
     if (tentativeScore === active.target) {
-        active.score = active.target;
-        state.currentDarts.push({ ...parsed, killNames: [] });
-        state.phase = "game_over";
-        state.lastFeedMessage = `🎯 ${active.name} erreicht exakt ${active.target} Punkte!`;
-        updateUI();
-        showWinnerModal(active, `Exakt ${active.target} Punkte erreicht!`);
-        return;
-    }
-
-    // 2. Bust / Überwerfen
-    if (tentativeScore > active.target) {
-        const overflow = tentativeScore - active.target;
-        if (config.bustRule === "subtract_over") {
+        if (config.finishRule === "double_out" && !isDoubleFinishDart(parsed)) {
+            if (config.bustRule === "subtract_over") {
+                active.score = scoreBeforeDart;
+                state.currentDarts.push({ ...parsed, killNames: [] });
+                state.lastFeedMessage = `🎯 DOUBLE OUT nötig! ${parsed.rawName} beendet nicht – Stand bleibt ${active.score}.`;
+            } else {
+                active.score = state.turnStartScore;
+                state.currentDarts.push({ ...parsed, killNames: [] });
+                state.turnLocked = true;
+                state.waitingForTakeout = true;
+                state.lastFeedMessage = `🚫 BUST (DOUBLE OUT)! Ziel ${active.target} nur mit Double/DBull – zurück auf ${state.turnStartScore} Punkte.`;
+                updateBoardBadge("takeout", true);
+                updateUI();
+                return;
+            }
+        } else {
+            active.score = active.target;
+            state.currentDarts.push({ ...parsed, killNames: [] });
+            state.phase = "game_over";
+            state.lastFeedMessage = config.finishRule === "double_out"
+                ? `🎯 DOUBLE OUT! ${active.name} trifft ${parsed.rawName} und erreicht exakt ${active.target} Punkte!`
+                : `🎯 ${active.name} erreicht exakt ${active.target} Punkte!`;
+            updateUI();
+            showWinnerModal(active, `Exakt ${active.target} Punkte erreicht!`);
+            return;
+        }
+    } else if (tentativeScore > active.target || (config.finishRule === "double_out" && tentativeScore === active.target - 1)) {
+        // 2. Bust / Überwerfen (inkl. 1 Punkt vor Ziel bei Double Out)
+        const overflow = Math.max(1, tentativeScore - active.target);
+        if (config.bustRule === "subtract_over" && tentativeScore > active.target) {
             const reducedScore = Math.max(0, active.target - overflow);
             active.score = reducedScore;
             const killsAfterSubtract = checkAndApplyInstantKills(state.activeIdx, scoreBeforeDart, reducedScore);
@@ -400,12 +422,13 @@ function processGotchaDart(dart, skipSnapshot = false) {
                 ? `💥 ÜBERWURF (-${overflow} → ${reducedScore}) & SOFORT-KILL gegen ${killsAfterSubtract.join(", ")}!`
                 : `⚠️ ÜBERWURF! Differenz (${overflow}) abgezogen → Neuer Stand: ${reducedScore}`;
         } else {
-            // Standard-Bust: Punktestand zurück auf Rundenstart, Aufnahme endet
             active.score = state.turnStartScore;
             state.currentDarts.push({ ...parsed, killNames: [] });
             state.turnLocked = true;
             state.waitingForTakeout = true;
-            state.lastFeedMessage = `🚫 BUST! Über ${active.target} geworfen – zurück auf ${state.turnStartScore} Punkte.`;
+            state.lastFeedMessage = tentativeScore === active.target - 1
+                ? `🚫 BUST (DOUBLE OUT)! 1 Punkt vor Ziel nicht finishbar – zurück auf ${state.turnStartScore} Punkte.`
+                : `🚫 BUST! Über ${active.target} geworfen – zurück auf ${state.turnStartScore} Punkte.`;
             updateBoardBadge("takeout", true);
             updateUI();
             return;
@@ -424,7 +447,6 @@ function processGotchaDart(dart, skipSnapshot = false) {
         }
     }
 
-    // Nach 3 Darts Aufnahme beenden (falls nicht vorher schon exakt gewonnen)
     if (state.currentDarts.length >= 3 && state.phase === "playing") {
         state.turnLocked = true;
         state.waitingForTakeout = true;
@@ -558,7 +580,6 @@ function applyDartCorrection(mult) {
         saved.push(item);
     }
 
-    // Zurück zum Rundenbeginn spulen, damit bereits ausgelöste Kills korrekt neu berechnet werden
     while (undoStack.length > 0 && state.currentDarts.length > 0) {
         const snap = undoStack.pop();
         state = snap;
@@ -577,7 +598,7 @@ function applyDartCorrection(mult) {
     updateUI();
 }
 
-/* ---------- Hilfsfunktionen für Kachel-Anzeigen ---------- */
+/* ---------- Hilfsfunktion für Nächster-Kill-Anzeige ---------- */
 function getNextKillInfo(playerIdx) {
     const me = state.participants[playerIdx];
     const candidates = state.participants
@@ -585,14 +606,12 @@ function getNextKillInfo(playerIdx) {
         .filter(({ other, idx }) => idx !== playerIdx && other.score > me.score)
         .sort((a, b) => (a.other.score - me.score) - (b.other.score - me.score));
 
-    if (candidates.length === 0) {
-        return null;
-    }
+    if (candidates.length === 0) return null;
+
     const nearest = candidates[0].other;
     return {
         diff: nearest.score - me.score,
-        targetName: nearest.name,
-        targetScore: nearest.score
+        targetName: nearest.name
     };
 }
 
@@ -600,9 +619,11 @@ function getNextKillInfo(playerIdx) {
 function updateUI() {
     if (state.participants.length === 0) return;
 
+    const finishText = config.finishRule === "double_out" ? "DOUBLE OUT" : "STRAIGHT OUT";
     const killLabel = config.killRule === "behind" ? "KILL NUR VON HINTEN" : "KILL ALLE GEGNER";
     const bustLabel = config.bustRule === "subtract_over" ? "ÜBERWURF ABZIEHEN" : "BUST = AUFNAHME VERFÄLLT";
-    document.getElementById("gameFormatBanner").textContent = `GOTCHA • ${killLabel} • ${bustLabel}`;
+
+    document.getElementById("gameFormatBanner").textContent = `GOTCHA • ${finishText} • ${killLabel} • ${bustLabel}`;
     document.getElementById("roundBanner").textContent = config.maxRounds > 0
         ? `RUNDE ${state.round} / ${config.maxRounds}`
         : `RUNDE ${state.round}`;
@@ -610,7 +631,6 @@ function updateUI() {
     const active = state.participants[state.activeIdx];
     document.getElementById("activeTurnBanner").textContent = `Am Zug: ${active.name}`;
 
-    // Spieler-Kacheln (max. 2 nebeneinander)
     const grid = document.getElementById("playersGrid");
     grid.innerHTML = state.participants.map((p, idx) => {
         const isActive = idx === state.activeIdx;
@@ -656,7 +676,6 @@ function updateUI() {
         `;
     }).join("");
 
-    // Aktuelle Aufnahme
     const turnPts = state.currentDarts.reduce((s, d) => s + d.points, 0);
     document.getElementById("turnLiveSummary").textContent = `Aufnahme: +${turnPts} Pkt`;
 
@@ -666,6 +685,15 @@ function updateUI() {
         feedEl.textContent = state.lastFeedMessage;
     } else {
         feedEl.style.display = "none";
+    }
+
+    const hintEl = document.getElementById("finishHintBanner");
+    const activeRest = Math.max(0, active.target - active.score);
+    if (config.finishRule === "double_out" && activeRest <= FINISH_THRESHOLD) {
+        hintEl.style.display = "block";
+        hintEl.textContent = `DOUBLE OUT AKTIV: ${active.name} braucht noch ${activeRest} Punkte mit einem Double / DBull zum Sieg.`;
+    } else {
+        hintEl.style.display = "none";
     }
 
     for (let i = 0; i < 3; i++) {

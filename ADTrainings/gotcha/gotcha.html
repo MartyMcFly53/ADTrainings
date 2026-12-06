@@ -44,6 +44,14 @@
       <div class="sec-label">3. Spielregeln &amp; Hausregeln</div>
       <div class="rules-grid">
         <div class="rule-box">
+          <span>FINISH-MODUS (ZIEL ERREICHEN)</span>
+          <select id="finishRuleSelect">
+            <option value="straight" selected>Straight Out (jeder exakte Treffer zählt)</option>
+            <option value="double_out">Double Out (letzter Dart muss Double oder DBull sein)</option>
+          </select>
+        </div>
+
+        <div class="rule-box">
           <span>KILL-REGEL</span>
           <select id="killRuleSelect">
             <option value="any" selected>Alle Gegner (jeder exakte Treffer killt)</option>
@@ -98,6 +106,7 @@
         </div>
 
         <div id="killFeedBanner" class="kill-feed-banner" style="display: none;"></div>
+        <div id="finishHintBanner" class="finish-hint-banner" style="display: none;"></div>
 
         <div class="throws-row">
           <div class="throw-box" onclick="openCorrection(0)">
