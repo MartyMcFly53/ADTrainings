@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bob's 27 – Dart Training Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="bob27.css">
+</head>
+<body>
+    <header class="top-header">
+        <div class="brand-block">
+            <div class="bob-logo">
+                <span class="bob-a">BOB&rsquo;S</span>
+                <span class="bob-b">27</span>
+            </div>
+            <div class="brand-sub">DART TRAINING HUB • DOPPEL-ROUTINE VON BOB ANDERSON</div>
+        </div>
+
+        <div class="header-actions">
+            <div id="boardStatusBadge" class="status-badge status-disconnected">Board getrennt</div>
+            <button type="button" class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
+            <button type="button" class="hdr-btn" onclick="changeBoardIp()">IP</button>
+            <button type="button" class="hdr-btn" onclick="abortGame()">Abbrechen</button>
+            <a href="../index.html" class="hdr-btn">Startseite</a>
+        </div>
+    </header>
+
+    <!-- Kompaktes Setup mit Dropdown-Kachel-Popovers -->
+    <main id="setupScreen" class="setup-wrap">
+        <section class="setup-card">
+            <div class="setup-head">
+                <h1>BOB&rsquo;S 27 SETUP</h1>
+                <p>Start mit 27 Punkten – arbeite dich durch D1–D20 und Bull. Klicke ein Feld an, um die Kacheln aufzuklappen.</p>
+            </div>
+
+            <div class="dropdown-row-grid">
+                <div class="dd-field" id="ddPlayerCount">
+                    <label class="dd-label">SPIELERANZAHL</label>
+                    <button type="button" class="dd-trigger" onclick="toggleDropdown('playerCount', event)">
+                        <span id="ddPlayerCountVal">1 Spieler</span>
+                        <span class="dd-arrow">▾</span>
+                    </button>
+                    <div class="dd-popover" id="popoverPlayerCount">
+                        <div class="mini-tile-grid cols-3" id="tilesPlayerCount"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddStartScore">
+                    <label class="dd-label">STARTSCORE</label>
+                    <button type="button" class="dd-trigger" onclick="toggleDropdown('startScore', event)">
+                        <span id="ddStartScoreVal">27 Punkte (Standard)</span>
+                        <span class="dd-arrow">▾</span>
+                    </button>
+                    <div class="dd-popover" id="popoverStartScore">
+                        <div class="mini-tile-grid cols-2" id="tilesStartScore"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddBustRule">
+                    <label class="dd-label">SCORE ≤ 0 REGEL</label>
+                    <button type="button" class="dd-trigger" onclick="toggleDropdown('bustRule', event)">
+                        <span id="ddBustRuleVal">Game Over bei ≤ 0</span>
+                        <span class="dd-arrow">▾</span>
+                    </button>
+                    <div class="dd-popover" id="popoverBustRule">
+                        <div class="mini-tile-grid cols-2" id="tilesBustRule"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dropdown-row-grid second-row">
+                <div class="dd-field" id="ddBullRule">
+                    <label class="dd-label">BULL-REGEL</label>
+                    <button type="button" class="dd-trigger" onclick="toggleDropdown('bullRule', event)">
+                        <span id="ddBullRuleVal">Nur DBull (50 Pkt)</span>
+                        <span class="dd-arrow">▾</span>
+                    </button>
+                    <div class="dd-popover" id="popoverBullRule">
+                        <div class="mini-tile-grid cols-2" id="tilesBullRule"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddRoutePreset">
+                    <label class="dd-label">DOPPEL-REIHE</label>
+                    <button type="button" class="dd-trigger" onclick="toggleDropdown('routePreset', event)">
+                        <span id="ddRoutePresetVal">D1–D20 + Bull (21 Runden)</span>
+                        <span class="dd-arrow">▾</span>
+                    </button>
+                    <div class="dd-popover" id="popoverRoutePreset">
+                        <div class="mini-tile-grid cols-1" id="tilesRoutePreset"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddCustomDouble">
+                    <label class="dd-label">EINZELNE DOPPEL ZUFÜGEN</label>
+                    <button type="button" class="dd-trigger" onclick="toggleDropdown('customDouble', event)">
+                        <span id="ddCustomDoubleVal">Doppel wählen …</span>
+                        <span class="dd-arrow">▾</span>
+                    </button>
+                    <div class="dd-popover wide" id="popoverCustomDouble">
+                        <div class="mini-tile-grid cols-6" id="tilesCustomDouble"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="route-strip-box">
+                <div class="route-strip-head">
+                    <span>AKTIVE ZIELREIHENFOLGE (<span id="routeCountLabel">21</span> RUNDEN)</span>
+                    <button type="button" class="mini-link-btn" onclick="resetRouteToStandard()">Standard D1–D20 + Bull</button>
+                </div>
+                <div class="selected-targets-strip" id="routeChipsList"></div>
+            </div>
+
+            <div class="names-section">
+                <div class="names-heading">SPIELERNAMEN</div>
+                <div class="names-grid" id="playerNamesGrid"></div>
+            </div>
+
+            <div class="start-row">
+                <button type="button" class="start-btn" onclick="startBob27Game()">BOB&rsquo;S 27 STARTEN →</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Spielbildschirm im Catch-40-Stil mit interaktivem SVG-Board in der Mitte -->
+    <main id="gameScreen" class="game-wrap" style="display: none;">
+        <div class="game-top-bar">
+            <span id="gameFormatBanner" class="format-pill">BOB&rsquo;S 27 • START 27 • GAME OVER ≤ 0</span>
+            <div class="top-controls">
+                <button type="button" id="undoBtn" class="ctrl-btn" onclick="undoLastAction()">↩ Zurück</button>
+                <button type="button" class="ctrl-btn primary" onclick="manualAdvanceTurn()">Weiter →</button>
+            </div>
+        </div>
+
+        <section class="three-col-grid">
+            <!-- Linke Karte: Aktueller Punktestand & Runden-Rechnung -->
+            <div class="side-card">
+                <div class="card-kicker">— PUNKTESTAND &amp; WERT</div>
+                <div class="player-switch-row" id="playerTabsRow"></div>
+
+                <div class="big-score-box">
+                    <div id="activeScoreDisplay" class="big-score-val">27</div>
+                    <div id="activePlayerSub" class="big-score-sub">Spieler 1 • Startwert 27</div>
+                </div>
+
+                <div class="mini-metrics-grid">
+                    <div class="metric-tile">
+                        <span class="m-lbl">TREFFER-WERT</span>
+                        <span id="hitPointsPreview" class="m-val green">+2</span>
+                    </div>
+                    <div class="metric-tile">
+                        <span class="m-lbl">FEHL-STRAFE</span>
+                        <span id="missPenaltyPreview" class="m-val red">-2</span>
+                    </div>
+                    <div class="metric-tile">
+                        <span class="m-lbl">TREFFERQUOTE</span>
+                        <span id="hitRateDisplay" class="m-val gold">0.0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mittlere Karte: Interaktives Dartboard + Ziel-Anzeige -->
+            <div class="center-board-card">
+                <div class="center-meta" id="roundMetaText">— ZIEL 1 / 21 • DOPPEL 1 —</div>
+
+                <div class="board-svg-wrap">
+                    <svg id="dartboardSvg" viewBox="-230 -230 460 460" class="dartboard-svg" aria-label="Interaktives Dartboard"></svg>
+                </div>
+
+                <div id="targetBigLabel" class="target-big-label">D1</div>
+                <div id="targetRuleHint" class="target-rule-hint">Triff Double 1 (+2 Pkt) oder verliere 2 Punkte bei 0 Treffern</div>
+                <div id="turnStatusLine" class="turn-status-line">Aufnahme 1 • Dart 1 / 3</div>
+            </div>
+
+            <!-- Rechte Karte: Doppel-Fortschritt & Referenz -->
+            <div class="side-card">
+                <div class="card-kicker">— DOPPEL-KARTE</div>
+                <div class="perf-box">
+                    <div class="perf-val" id="perfMaxDisplay">1437</div>
+                    <div class="perf-lbl">MAX. SCORE (D1–D20 + BULL)</div>
+                </div>
+
+                <div class="doubles-grid" id="doublesMapGrid"></div>
+
+                <div class="legend-strip">
+                    <span><i class="dot hit"></i> Treffer</span>
+                    <span><i class="dot miss"></i> Verpasst</span>
+                    <span><i class="dot active"></i> Aktuell</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Aktuelle Aufnahme (Klick zum Korrigieren) -->
+        <section class="aufnahme-section">
+            <div class="section-kicker">AKTUELLE AUFNAHME (KLICK ZUM KORRIGIEREN ODER INS BOARD KLICKEN)</div>
+            <div class="darts-row">
+                <button type="button" class="dart-slot" id="dartSlot0" onclick="openCorrection(0)">
+                    <span class="dart-idx">PFEIL 1</span>
+                    <span class="dart-val" id="dartVal0">-</span>
+                </button>
+                <button type="button" class="dart-slot" id="dartSlot1" onclick="openCorrection(1)">
+                    <span class="dart-idx">PFEIL 2</span>
+                    <span class="dart-val" id="dartVal1">-</span>
+                </button>
+                <button type="button" class="dart-slot" id="dartSlot2" onclick="openCorrection(2)">
+                    <span class="dart-idx">PFEIL 3</span>
+                    <span class="dart-val" id="dartVal2">-</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Letzte Ergebnisse -->
+        <section class="results-section">
+            <div class="section-kicker">LETZTE RUNDEN</div>
+            <div id="recentResultsBox" class="results-box">Noch keine Runden abgeschlossen.</div>
+        </section>
+    </main>
+
+    <!-- Korrektur-Modal -->
+    <div id="corrModal" class="modal-backdrop" onclick="if(event.target===this) closeCorrection()">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 id="corrModalTitle">PFEIL KORRIGIEREN</h3>
+                <button type="button" class="close-btn" onclick="closeCorrection()">✕</button>
+            </div>
+            <div class="corr-num-grid" id="corrNumGrid"></div>
+            <div class="corr-mult-row" id="corrMultRow"></div>
+        </div>
+    </div>
+
+    <!-- Spielende-Modal -->
+    <div id="endModal" class="modal-backdrop">
+        <div class="modal-box end-box">
+            <div class="end-kicker">BOB&rsquo;S 27 BEENDET</div>
+            <h2 id="endTitle">ERGEBNIS</h2>
+            <p id="endSub" class="end-sub"></p>
+            <div id="endStandings" class="end-standings"></div>
+            <div class="end-actions">
+                <button type="button" class="start-btn" onclick="restartSameSetup()">Nochmal spielen</button>
+                <button type="button" class="hdr-btn" onclick="location.reload()">Neues Setup</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="bob27.js"></script>
+</body>
+</html>
