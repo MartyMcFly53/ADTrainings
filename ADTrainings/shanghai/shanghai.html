@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shanghai Darts – Imperial Edition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Cinzel:wght@700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="shanghai.css">
+</head>
+<body>
+    <!-- SETUP-SEITE AM ANFANG -->
+    <main id="setupScreen" class="setup-screen">
+        <div class="imperial-card setup-card">
+            <div class="corner-orn tl"></div>
+            <div class="corner-orn tr"></div>
+            <div class="corner-orn bl"></div>
+            <div class="corner-orn br"></div>
+
+            <div class="setup-header">
+                <div class="seal-stamp" aria-hidden="true">上海</div>
+                <div class="setup-title-wrap">
+                    <span class="kicker">DART TRAINING HUB • IMPERIAL EDITION</span>
+                    <h1>SHANGHAI</h1>
+                </div>
+                <a href="../index.html" class="jade-btn link-btn">← Startseite</a>
+            </div>
+
+            <div class="setup-grid">
+                <div class="dd-field" id="ddPlayers">
+                    <label class="dd-lbl">SPIELERANZAHL</label>
+                    <button type="button" class="dd-trig" onclick="toggleDd('players', event)">
+                        <span id="ddPlayersVal">2 Spieler</span><span>▾</span>
+                    </button>
+                    <div class="dd-pop" id="popPlayers">
+                        <div class="tile-grid cols-3" id="tilesPlayers"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddSet">
+                    <label class="dd-lbl">RUNDEN &amp; ZAHLENSATZ</label>
+                    <button type="button" class="dd-trig" onclick="toggleDd('set', event)">
+                        <span id="ddSetVal">Standard (1–20)</span><span>▾</span>
+                    </button>
+                    <div class="dd-pop" id="popSet">
+                        <div class="tile-grid cols-1" id="tilesSet"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddWinRule">
+                    <label class="dd-lbl">SIEGREGEL</label>
+                    <button type="button" class="dd-trig" onclick="toggleDd('winRule', event)">
+                        <span id="ddWinRuleVal">Shanghai = Sofortsieg</span><span>▾</span>
+                    </button>
+                    <div class="dd-pop" id="popWinRule">
+                        <div class="tile-grid cols-1" id="tilesWinRule"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddComboRule">
+                    <label class="dd-lbl">SHANGHAI-COMBO</label>
+                    <button type="button" class="dd-trig" onclick="toggleDd('comboRule', event)">
+                        <span id="ddComboRuleVal">Gleiche Zahl (S+D+T)</span><span>▾</span>
+                    </button>
+                    <div class="dd-pop" id="popComboRule">
+                        <div class="tile-grid cols-1" id="tilesComboRule"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="names-section">
+                <label class="dd-lbl">SPIELERNAMEN</label>
+                <div class="names-grid" id="setupNamesGrid"></div>
+            </div>
+
+            <div class="setup-actions">
+                <button type="button" class="imperial-start-btn" onclick="startShanghaiGame()">SPIEL STARTEN ▶</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- HAUPTANSICHT IM CHINESISCHEN DESIGN -->
+    <main id="gameScreen" class="game-shell" style="display: none;">
+        <!-- KOPFZEILE MIT GROSSEN ANZEIGEN -->
+        <header class="imperial-header">
+            <div class="brand-left">
+                <div class="seal-stamp">上海</div>
+                <div>
+                    <div class="kicker" id="modeSubtitle">STANDARD 1–20 • SOFORTSIEG</div>
+                    <h2>SHANGHAI</h2>
+                </div>
+            </div>
+
+            <!-- EXTRA GROSSE ZIELZAHL & RUNDENANZEIGE -->
+            <div class="target-hero-box">
+                <div class="target-hero-item">
+                    <span>RUNDE</span>
+                    <strong id="roundDisplay">01 / 20</strong>
+                </div>
+                <div class="target-hero-divider"></div>
+                <div class="target-hero-item main-target">
+                    <span>AKTIVE ZAHL</span>
+                    <strong id="activeTargetDisplay">1</strong>
+                </div>
+            </div>
+
+            <div class="header-controls">
+                <span id="boardStatusPill" class="conn-pill off">Board getrennt</span>
+                <button type="button" class="jade-btn" onclick="openSetupScreen()">Setup</button>
+                <a href="../index.html" class="jade-btn link-btn">Startseite</a>
+            </div>
+        </header>
+
+        <!-- SPIELER-PUNKTESTÄNDE (GROSS & DEUTLICH) -->
+        <section id="playersScoreBar" class="players-score-bar"></section>
+
+        <!-- MITTE: ANIMIERTE SCHEIBE + SHANGHAI-COMBO & DART-SLOTS -->
+        <section class="center-arena">
+            <!-- Linke Seite: Aktuelle Aufnahme & Combo-Tracker -->
+            <div class="arena-side-panel">
+                <div class="panel-heading">AKTUELLE AUFNAHME</div>
+                <div class="active-player-banner" id="activePlayerBanner">SPIELER 1 IST AM ZUG</div>
+
+                <div class="dart-slots-column">
+                    <button type="button" class="shanghai-dart-slot" onclick="openCorrection(0)">
+                        <span class="slot-lbl">1. DART</span>
+                        <strong id="dartVal0">-</strong>
+                        <em id="dartPts0">0 Pkt</em>
+                    </button>
+                    <button type="button" class="shanghai-dart-slot" onclick="openCorrection(1)">
+                        <span class="slot-lbl">2. DART</span>
+                        <strong id="dartVal1">-</strong>
+                        <em id="dartPts1">0 Pkt</em>
+                    </button>
+                    <button type="button" class="shanghai-dart-slot" onclick="openCorrection(2)">
+                        <span class="slot-lbl">3. DART</span>
+                        <strong id="dartVal2">-</strong>
+                        <em id="dartPts2">0 Pkt</em>
+                    </button>
+                </div>
+
+                <div class="turn-total-box">
+                    <span>AUFNAHME-PUNKTE</span>
+                    <strong id="turnPointsDisplay">0</strong>
+                </div>
+            </div>
+
+            <!-- Mitte: Animierte chinesische Zielscheibe -->
+            <div class="board-center-stage">
+                <div class="board-aura"></div>
+                <div class="board-ring-frame">
+                    <svg id="shanghaiBoardSvg" viewBox="-230 -230 460 460" class="shanghai-board-svg" aria-label="Animierte Shanghai Dartscheibe"></svg>
+                </div>
+                <div class="board-hint">Klicke direkt auf ein Segment oder wirf über AutoDarts</div>
+            </div>
+
+            <!-- Rechte Seite: Live Shanghai-Combo (Single / Double / Triple) & Steuerung -->
+            <div class="arena-side-panel">
+                <div class="panel-heading" id="comboPanelTitle">SHANGHAI COMBO (ZAHL 1)</div>
+
+                <div class="combo-lamps-grid">
+                    <div class="combo-lamp" id="lampSingle">
+                        <span class="lamp-char">単</span>
+                        <strong>SINGLE</strong>
+                        <small id="lampSingleSub">Offen</small>
+                    </div>
+                    <div class="combo-lamp" id="lampDouble">
+                        <span class="lamp-char">双</span>
+                        <strong>DOUBLE</strong>
+                        <small id="lampDoubleSub">Offen</small>
+                    </div>
+                    <div class="combo-lamp" id="lampTriple">
+                        <span class="lamp-char">三</span>
+                        <strong>TRIPLE</strong>
+                        <small id="lampTripleSub">Offen</small>
+                    </div>
+                </div>
+
+                <div class="action-buttons-stack">
+                    <button type="button" class="imperial-start-btn full" onclick="manualAdvanceTurn()">NÄCHSTER SPIELER ▶</button>
+                    <div class="two-btn-row">
+                        <button type="button" class="jade-btn" id="undoBtn" onclick="undoLastAction()">ZURÜCK</button>
+                        <button type="button" class="jade-btn" onclick="resetAutodartsBoard()">BOARD RESET</button>
+                    </div>
+                    <button type="button" class="jade-btn" onclick="changeBoardIp()">BOARD IP ÄNDERN</button>
+                </div>
+
+                <div class="recent-log-box">
+                    <span>LETZTE AUFNAHMEN</span>
+                    <p id="recentLogText">Noch keine Würfe in diesem Spiel.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Korrektur-Modal -->
+    <div id="corrModal" class="modal-backdrop" onclick="if(event.target===this) closeCorrection()">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 id="corrModalTitle">DART KORRIGIEREN</h3>
+                <button type="button" class="close-btn" onclick="closeCorrection()">✕</button>
+            </div>
+            <div class="corr-num-grid" id="corrNumGrid"></div>
+            <div class="corr-mult-row">
+                <button type="button" class="jade-btn" onclick="applyDartCorrection(1)">SINGLE</button>
+                <button type="button" class="jade-btn" onclick="applyDartCorrection(2)">DOUBLE</button>
+                <button type="button" class="jade-btn" onclick="applyDartCorrection(3)">TRIPLE</button>
+                <button type="button" class="jade-btn" onclick="applyDartCorrection(0)">MISS</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sieger-Modal (inkl. Shanghai-Sofortsieg-Banner) -->
+    <div id="winModal" class="modal-backdrop">
+        <div class="modal-box win-box">
+            <div class="win-seal" id="winSealBadge">上海</div>
+            <div class="win-kicker" id="winReasonTag">SPIEL BEENDET</div>
+            <h2 id="winTitle">SIEGER</h2>
+            <p id="winSub" class="win-sub"></p>
+            <div id="winStandings" class="win-standings"></div>
+            <div class="win-btns">
+                <button type="button" class="imperial-start-btn" onclick="startShanghaiGame()">NEUES SPIEL</button>
+                <button type="button" class="jade-btn" onclick="closeWinModal()">ANSICHT</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="shanghai.js"></script>
+</body>
+</html>
