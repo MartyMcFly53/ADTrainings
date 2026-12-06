@@ -464,13 +464,11 @@ function processKillerDart(dart, skipSnapshot = false) {
         } else if (dartValue > 0 && parsed.num === activePlayer.target) {
             spawnPulse(parsed.num, activePlayer.color);
 
-            // 1. Zuerst fehlende Leben mit dem eigenen Segment auffüllen
             if (activePlayer.lives < config.maxLives) {
                 const missingLives = config.maxLives - activePlayer.lives;
                 const healed = Math.min(missingLives, dartValue);
                 activePlayer.lives += healed;
 
-                // Falls noch Trefferwert übrig bleibt und Aufbau noch nicht komplett ist, restlichen Wert auf Aufbau geben
                 const leftover = dartValue - healed;
                 let addedBuild = 0;
                 if (leftover > 0 && activePlayer.totalBuild < config.maxLives) {
@@ -494,7 +492,6 @@ function processKillerDart(dart, skipSnapshot = false) {
                     spawnPopup(parsed.num, `+${healed} ❤️`, "#4cd987");
                 }
             } else if (!activePlayer.isKiller) {
-                // Leben sind voll -> Aufbau bis maxLives
                 const spaceLeft = Math.max(0, config.maxLives - activePlayer.totalBuild);
                 const points = Math.min(spaceLeft, dartValue);
                 activePlayer.roundBuild += points;
@@ -537,7 +534,6 @@ function processKillerDart(dart, skipSnapshot = false) {
                     spawnPopup(parsed.num, `-${damage} KO!`, "#ff6b6b");
                     checkWinner = true;
                 } else {
-                    // Opfer hat jetzt weniger als volle Leben -> Killer-Status geht verloren
                     victim.isKiller = false;
                     dartLabel = `${parsed.rawName} (-${damage})`;
                     state.bannerTitle = `${activePlayer.name} trifft ${victim.name} (-${damage} Leben)`;
@@ -804,8 +800,8 @@ function applyDartCorrection(mult) {
 /* ---------- UI & Dartboard ---------- */
 function renderHeartSvg(filled) {
     return filled
-        ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`
-        : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+        ? `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`
+        : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
 }
 
 function updateUI() {
@@ -844,6 +840,7 @@ function updateUI() {
     grid.innerHTML = state.players.map((p, idx) => {
         const isActive = idx === state.activeIdx && !p.eliminated;
         const segDisplay = p.target !== null ? p.target : "?";
+        const segColor = p.target !== null ? p.color : "var(--cream-dim)";
 
         let heartsHtml = "";
         for (let h = 0; h < config.maxLives; h++) {
@@ -864,18 +861,22 @@ function updateUI() {
         }
 
         return `
-            <div class="killer-row-card${isActive ? " active-turn" : ""}${p.eliminated ? " eliminated" : ""}"
+            <div class="killer-tile-card${isActive ? " active-turn" : ""}${p.eliminated ? " eliminated" : ""}"
                  style="border-color:${isActive ? p.color : (p.eliminated ? "rgba(255,77,77,0.35)" : "var(--border)")};">
-                <div class="k-row-top">
-                    <div class="k-title-seg">
-                        ${p.name} · <span class="seg-num" style="color:${p.target !== null ? p.color : "var(--cream-dim)"};">${segDisplay}</span>
-                    </div>
-                    <div class="k-status-line">
-                        <div class="hearts-group" title="Leben: ${p.lives}/${config.maxLives}">${heartsHtml}</div>
-                        <span class="k-divider"></span>
-                        ${badgeHtml}
-                    </div>
+                <div class="k-tile-header">
+                    <div class="k-player-name">${p.name}</div>
+                    ${badgeHtml}
                 </div>
+
+                <div class="k-segment-block">
+                    <span class="k-segment-label">SEGMENT</span>
+                    <span class="k-segment-value" style="color:${segColor};">${segDisplay}</span>
+                </div>
+
+                <div class="k-hearts-row" title="Leben: ${p.lives}/${config.maxLives}">
+                    ${heartsHtml}
+                </div>
+
                 <div class="k-mini-darts-row">
                     <div class="k-mini-dart">${p.lastDarts[0]}</div>
                     <div class="k-mini-dart">${p.lastDarts[1]}</div>
@@ -925,7 +926,7 @@ function drawKillerBoard(now) {
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
     const width = Math.max(300, rect.width || 480);
-    const height = Math.max(320, rect.height || 440);
+    const height = Math.max(320, rect.height || 430);
     canvas.width = width * dpr;
     canvas.height = height * dpr;
 

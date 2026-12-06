@@ -32,7 +32,7 @@ body {
   text-align: center;
 }
 
-.app { max-width: 1400px; width: 100%; margin: 0 auto; }
+.app { max-width: 1420px; width: 100%; margin: 0 auto; }
 
 /* ---------- Horror-animierte Überschrift ---------- */
 .module-header { margin-bottom: 22px; }
@@ -165,12 +165,12 @@ body {
 /* ---------- Live Arena ---------- */
 .killer-arena {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: 0.95fr 1.15fr;
   gap: 18px;
   align-items: stretch;
   margin-bottom: 18px;
 }
-@media (max-width: 1020px) {
+@media (max-width: 1060px) {
   .killer-arena { grid-template-columns: 1fr; }
 }
 
@@ -206,129 +206,156 @@ body {
 
 #killerBoardCanvas {
   width: 100%;
-  max-width: 520px;
-  height: 440px;
+  max-width: 500px;
+  height: 430px;
   display: block;
 }
 
-/* ---------- Spieleranzeige im Screenshot-Stil (ohne Initialen-Kreis) ---------- */
-.players-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+/* ---------- Rasteransicht der Kacheln: max. 2 nebeneinander ---------- */
+.players-grid-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
   align-content: start;
 }
+@media (max-width: 640px) {
+  .players-grid-2col { grid-template-columns: 1fr; }
+}
 
-.killer-row-card {
-  background: linear-gradient(90deg, rgba(22, 25, 30, 0.96), rgba(30, 34, 41, 0.92));
-  border: 1.5px solid var(--border);
-  border-radius: 12px;
-  padding: 14px 18px;
+.killer-tile-card {
+  background: linear-gradient(180deg, rgba(24, 28, 34, 0.98), rgba(18, 21, 26, 0.96));
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  text-align: left;
-  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, opacity 0.25s ease;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: center;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.25s ease;
 }
-.killer-row-card.active-turn {
-  box-shadow: 0 0 22px rgba(76, 217, 135, 0.18);
-  transform: translateX(3px);
+.killer-tile-card.active-turn {
+  box-shadow: 0 0 24px rgba(76, 217, 135, 0.22);
+  transform: translateY(-2px);
 }
-.killer-row-card.eliminated {
-  opacity: 0.55;
+.killer-tile-card.eliminated {
+  opacity: 0.52;
 }
 
-.k-row-top {
+.k-tile-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.k-title-seg {
+.k-player-name {
   font-size: 20px;
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   text-transform: uppercase;
   color: var(--cream);
-}
-.k-title-seg .seg-num {
-  font-weight: 700;
-  margin-left: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
 }
 
-.k-status-line {
+.k-segment-block {
+  background: rgba(14, 16, 19, 0.78);
+  border: 1px solid rgba(244, 236, 220, 0.12);
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+}
+
+.k-segment-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--cream-dim);
+}
+
+.k-segment-value {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 1px;
+}
+
+/* Große Herzen direkt darunter */
+.k-hearts-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
   flex-wrap: wrap;
-}
-
-.hearts-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 4px 0;
 }
 
 .heart-icon {
-  width: 18px;
-  height: 18px;
+  width: 30px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   position: relative;
   transition: transform 0.25s ease, opacity 0.25s ease;
 }
+.heart-icon svg {
+  width: 28px;
+  height: 28px;
+}
 .heart-icon.filled {
-  color: #e63946;
-  filter: drop-shadow(0 0 5px rgba(230, 57, 70, 0.45));
+  color: #ff3b47;
+  filter: drop-shadow(0 0 8px rgba(255, 59, 71, 0.55));
   transform: scale(1);
 }
 .heart-icon.empty {
   color: #5c6370;
-  opacity: 0.75;
+  opacity: 0.72;
   transform: scale(0.92);
 }
 .heart-icon.broken::after {
   content: "";
   position: absolute;
-  width: 22px;
-  height: 2px;
-  background: #e63946;
+  width: 34px;
+  height: 2.5px;
+  background: #ff3b47;
   transform: rotate(-35deg);
-  box-shadow: 0 0 4px rgba(230, 57, 70, 0.7);
-}
-
-.k-divider {
-  width: 1px;
-  height: 18px;
-  background: rgba(244, 236, 220, 0.18);
+  box-shadow: 0 0 5px rgba(255, 59, 71, 0.75);
 }
 
 .k-badge-pill {
-  font-size: 11px;
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 1.2px;
   text-transform: uppercase;
-  padding: 3px 9px;
-  border-radius: 5px;
+  padding: 6px 14px;
+  border-radius: 7px;
+  flex: none;
   animation: popIn 0.25s ease;
 }
 .k-badge-pill.pill-killer {
+  font-size: 19px;
   color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.65);
-  background: rgba(56, 189, 248, 0.1);
+  border: 2px solid rgba(56, 189, 248, 0.85);
+  background: rgba(56, 189, 248, 0.2);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
 }
 .k-badge-pill.pill-out {
+  font-size: 16px;
   color: #ff4d4d;
-  background: rgba(255, 77, 77, 0.08);
-  border: 1px solid rgba(255, 77, 77, 0.35);
+  background: rgba(255, 77, 77, 0.15);
+  border: 2px solid rgba(255, 77, 77, 0.5);
 }
 .k-badge-pill.pill-build {
-  color: var(--cream-dim);
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
+  color: var(--cream);
+  border: 1.5px solid rgba(244, 236, 220, 0.35);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 @keyframes popIn {
