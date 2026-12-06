@@ -6,7 +6,7 @@
     <title>Dart Training Hub</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Cinzel:wght@700;900&family=Creepster&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg-dark: #0e1013;
@@ -18,6 +18,7 @@
             --accent-green-bright: #4cd987;
             --accent-red: #c92a2a;
             --accent-gold: #e0a82e;
+            --accent-blue: #8ec5ff;
             --border: #2c313a;
         }
 
@@ -41,7 +42,7 @@
             align-items: center;
         }
 
-        /* ---------- Login-Screen mit großem Logo ---------- */
+        /* ---------- Login-Screen ---------- */
         #login-screen {
             position: fixed;
             inset: 0;
@@ -121,7 +122,7 @@
             grid-template-columns: auto 1fr auto;
             gap: 18px;
             align-items: center;
-            margin-bottom: 28px;
+            margin-bottom: 22px;
             background: var(--panel);
             border: 1px solid var(--border);
             padding: 18px 24px;
@@ -167,7 +168,6 @@
             color: var(--cream-dim);
         }
 
-        /* 501-Übersichtskachel oben rechts neben dem Titel */
         .top-501-box {
             background: var(--panel-elev);
             border: 1px solid var(--border);
@@ -207,7 +207,7 @@
 
         .top-stat-item strong.avg-val { color: var(--accent-gold); }
         .top-stat-item strong.win-val { color: var(--accent-green-bright); }
-        .top-stat-item strong.co-val { color: #8ec5ff; }
+        .top-stat-item strong.co-val { color: var(--accent-blue); }
 
         .header-right {
             display: flex;
@@ -233,11 +233,135 @@
             background: #282d36;
         }
 
-        /* ---------- Modul-Kacheln ---------- */
+        /* ---------- Gruppen-Navigation (Tabs mit Plopp-Effekt) ---------- */
+        .category-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 22px;
+            padding: 10px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .cat-tab {
+            flex: 1 1 180px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--panel-elev);
+            color: var(--cream-dim);
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+            user-select: none;
+        }
+
+        .cat-tab:hover {
+            color: var(--cream);
+            border-color: #454d5b;
+        }
+
+        .cat-tab .tab-count {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            color: inherit;
+        }
+
+        .cat-tab.active {
+            color: var(--cream);
+            animation: tabPlop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        .cat-tab[data-cat="multiplayer"].active {
+            border-color: var(--accent-gold);
+            background: linear-gradient(135deg, rgba(224, 168, 46, 0.2), var(--panel-elev));
+            box-shadow: 0 4px 16px rgba(224, 168, 46, 0.18);
+        }
+        .cat-tab[data-cat="multiplayer"].active .tab-count {
+            background: rgba(224, 168, 46, 0.25);
+            color: var(--accent-gold);
+        }
+
+        .cat-tab[data-cat="scoring"].active {
+            border-color: var(--accent-green-bright);
+            background: linear-gradient(135deg, rgba(76, 217, 135, 0.18), var(--panel-elev));
+            box-shadow: 0 4px 16px rgba(76, 217, 135, 0.16);
+        }
+        .cat-tab[data-cat="scoring"].active .tab-count {
+            background: rgba(76, 217, 135, 0.22);
+            color: var(--accent-green-bright);
+        }
+
+        .cat-tab[data-cat="precision"].active {
+            border-color: var(--accent-blue);
+            background: linear-gradient(135deg, rgba(142, 197, 255, 0.18), var(--panel-elev));
+            box-shadow: 0 4px 16px rgba(142, 197, 255, 0.16);
+        }
+        .cat-tab[data-cat="precision"].active .tab-count {
+            background: rgba(142, 197, 255, 0.22);
+            color: var(--accent-blue);
+        }
+
+        .cat-tab[data-cat="beta"].active {
+            border-color: #ff8585;
+            background: linear-gradient(135deg, rgba(255, 133, 133, 0.18), var(--panel-elev));
+            box-shadow: 0 4px 16px rgba(255, 133, 133, 0.16);
+        }
+        .cat-tab[data-cat="beta"].active .tab-count {
+            background: rgba(255, 133, 133, 0.22);
+            color: #ff8585;
+        }
+
+        /* ---------- Gruppen-Header & Kacheln ---------- */
+        .group-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            background: rgba(22, 25, 30, 0.75);
+            border: 1px solid var(--border);
+        }
+
+        .group-header-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            color: var(--cream);
+        }
+
+        .group-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent-gold);
+        }
+
+        .group-header-sub {
+            font-size: 12px;
+            color: var(--cream-dim);
+        }
+
         .modules-grid {
             width: 100%;
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
             gap: 18px;
         }
 
@@ -245,13 +369,16 @@
             background: var(--panel);
             border: 1px solid var(--border);
             border-radius: 10px;
-            padding: 24px 20px;
+            padding: 22px 20px;
             text-decoration: none;
             color: inherit;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            transition: 0.2s ease;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+            will-change: transform, opacity;
         }
 
         .module-card:hover {
@@ -260,22 +387,32 @@
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
         }
 
+        .module-card:hover .game-logo-slot {
+            transform: scale(1.03);
+        }
+
+        .module-card.plop-in {
+            animation: cardPlopIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+
+        .module-card.plop-click {
+            animation: cardPlopClick 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+            border-color: var(--cream) !important;
+            box-shadow: 0 0 26px rgba(244, 236, 220, 0.25) !important;
+        }
+
         .module-card.x01-featured {
-            border-color: var(--accent-gold);
+            border-color: rgba(224, 168, 46, 0.65);
             background: linear-gradient(180deg, #1b1f26, var(--panel));
         }
 
-        .module-card h2 {
-            font-size: 19px;
-            font-weight: 700;
-            margin-bottom: 10px;
+        .module-card.killer-card:hover {
+            border-color: #ef4444;
         }
 
-        .module-card.x01-featured h2 { color: var(--accent-gold); }
-        .module-card.power h2 { color: var(--accent-green-bright); }
-        .module-card.checkout h2 { color: #8ec5ff; }
-        .module-card.drill h2 { color: #ff8585; }
-        .module-card.segment h2 { color: var(--accent-gold); }
+        .module-card.powerscoring-card:hover {
+            border-color: #facc15;
+        }
 
         .module-card p {
             font-size: 13px;
@@ -291,9 +428,336 @@
             letter-spacing: 0.8px;
         }
 
+        /* ---------- Spiel-Logos ---------- */
+        .game-logo-slot {
+            min-height: 46px;
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-origin: left center;
+        }
+
+        /* X01: Goldene Turnier-Plakette */
+        .logo-x01 {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 4px 12px 4px 8px;
+            border-radius: 6px;
+            background: linear-gradient(135deg, rgba(224, 168, 46, 0.18), rgba(224, 168, 46, 0.04));
+            border: 1px solid rgba(224, 168, 46, 0.55);
+            box-shadow: inset 0 0 12px rgba(224, 168, 46, 0.12);
+        }
+        .logo-x01-word {
+            font-family: 'Cinzel', serif;
+            font-size: 25px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            background: linear-gradient(180deg, #fff3c4 0%, #e0a82e 55%, #a97212 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1;
+        }
+
+        /* KILLER: Horror-Schriftzug mit Tropfen-SVG */
+        .logo-killer {
+            display: inline-flex;
+            align-items: center;
+        }
+        .logo-killer-text {
+            font-family: 'Creepster', cursive;
+            font-size: 31px;
+            letter-spacing: 3px;
+            color: #ef4444;
+            text-shadow: 0 2px 0 #7f1d1d, 0 0 14px rgba(239, 68, 68, 0.45);
+            line-height: 1;
+        }
+
+        /* HighLow: Grün-Rot/Blau Pfeil-Logo */
+        .logo-highlow {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            line-height: 1;
+        }
+        .logo-highlow .hl-high {
+            color: #4cd987;
+            text-shadow: 0 0 10px rgba(76, 217, 135, 0.3);
+        }
+        .logo-highlow .hl-low {
+            color: #ff6b6b;
+            text-shadow: 0 0 10px rgba(255, 107, 107, 0.3);
+        }
+
+        /* Power Scoring: Blau-Gelb Sport-Emblem (kein GTA-Stil) */
+        .logo-powerscoring {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 11px;
+            border-radius: 7px;
+            background: linear-gradient(135deg, rgba(29, 78, 216, 0.34), rgba(30, 64, 175, 0.16));
+            border: 1px solid rgba(59, 130, 246, 0.65);
+            box-shadow: 0 3px 12px rgba(37, 99, 235, 0.22);
+        }
+        .logo-ps-words {
+            display: flex;
+            flex-direction: column;
+            line-height: 0.95;
+        }
+        .logo-ps-top {
+            font-size: 16px;
+            font-weight: 700;
+            font-style: italic;
+            letter-spacing: 1.4px;
+            color: #facc15;
+            text-shadow: 0 1px 6px rgba(250, 204, 21, 0.35);
+        }
+        .logo-ps-sub {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 2.2px;
+            color: #60a5fa;
+        }
+
+        /* 30 Darts Challenge: Streak-Badge */
+        .logo-30d {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .logo-30d-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.28), rgba(239, 68, 68, 0.08));
+            border: 2px solid #f87171;
+            color: #fecaca;
+            font-size: 17px;
+            font-weight: 700;
+            box-shadow: 0 0 10px rgba(248, 113, 113, 0.28);
+        }
+        .logo-30d-words {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.05;
+        }
+        .logo-30d-words strong {
+            font-size: 16px;
+            letter-spacing: 1px;
+            color: var(--cream);
+        }
+        .logo-30d-words span {
+            font-size: 10px;
+            letter-spacing: 1.8px;
+            color: #f87171;
+            text-transform: uppercase;
+        }
+
+        /* Castle Builder: Mittelalter-Wappen */
+        .logo-castle {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .logo-castle-words {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.05;
+        }
+        .logo-castle-words strong {
+            font-family: 'Cinzel', serif;
+            font-size: 16px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            color: #f3c969;
+        }
+        .logo-castle-words span {
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: var(--cream-dim);
+            text-transform: uppercase;
+        }
+
+        /* Mars Mission: Sci-Fi Orbit Patch */
+        .logo-mars {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .logo-mars-words {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.05;
+        }
+        .logo-mars-words strong {
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            color: #93c5fd;
+            text-transform: uppercase;
+        }
+        .logo-mars-words span {
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: #fb7185;
+            text-transform: uppercase;
+        }
+
+        /* 121 Checkout: Finish-Tafel */
+        .logo-121 {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .logo-121-box {
+            padding: 3px 9px;
+            border-radius: 5px;
+            background: rgba(30, 130, 76, 0.22);
+            border: 1.5px solid #4cd987;
+            color: #4cd987;
+            font-size: 19px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .logo-121-label {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: var(--cream);
+            text-transform: uppercase;
+        }
+
+        /* Catch 40: Double-Top Zielscheibe */
+        .logo-catch40 {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .logo-catch40 .c40-word {
+            color: var(--cream);
+        }
+        .logo-catch40 .c40-num {
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(201, 42, 42, 0.28);
+            border: 1.5px solid #f87171;
+            color: #fca5a5;
+            font-size: 17px;
+        }
+
+        /* JDC Challenge: Trikot-Streifen Wappen */
+        .logo-jdc {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .logo-jdc-shield {
+            padding: 4px 9px;
+            border-radius: 5px;
+            background: linear-gradient(90deg, #166534 0%, #1e293b 50%, #991b1b 100%);
+            border: 1px solid rgba(244, 236, 220, 0.45);
+            color: #f4ecdc;
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+        }
+        .logo-jdc-sub {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--accent-blue);
+            text-transform: uppercase;
+        }
+
+        /* A1 Drill: Stencil / Fadenkreuz */
+        .logo-a1 {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .logo-a1-badge {
+            padding: 3px 9px;
+            border-radius: 4px;
+            border: 1.5px dashed #ff8585;
+            background: rgba(255, 133, 133, 0.12);
+            color: #ff8585;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+        }
+        .logo-a1-word {
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            color: var(--cream);
+            text-transform: uppercase;
+        }
+
+        /* Segmenttraining: Tortensegment-Logo */
+        .logo-segment {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: var(--accent-gold);
+        }
+        .logo-segment.is-beta {
+            color: var(--accent-blue);
+        }
+        .beta-pill {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(142, 197, 255, 0.18);
+            border: 1px solid rgba(142, 197, 255, 0.5);
+            color: var(--accent-blue);
+            letter-spacing: 1px;
+        }
+
+        @keyframes tabPlop {
+            0%   { transform: scale(0.93); }
+            55%  { transform: scale(1.045); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes cardPlopIn {
+            0% {
+                opacity: 0;
+                transform: scale(0.88) translateY(10px);
+            }
+            60% {
+                opacity: 1;
+                transform: scale(1.03) translateY(-2px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        @keyframes cardPlopClick {
+            0%   { transform: scale(1); }
+            40%  { transform: scale(0.93); }
+            80%  { transform: scale(1.05); }
+            100% { transform: scale(1.01); }
+        }
+
         .info-panel {
             width: 100%;
-            margin-top: 24px;
+            margin-top: 28px;
             padding: 18px 22px;
             background: var(--panel);
             border: 1px solid var(--border);
@@ -334,7 +798,6 @@
 
 <body>
 
-    <!-- Login-Bildschirm mit vergrößertem Logo über dem Passwortfeld -->
     <div id="login-screen">
         <img src="cowtails-logo-vectorize.svg" alt="Cowtails Logo" class="login-logo" onerror="this.style.display='none'">
         <h1 class="login-title">Dart Training Hub</h1>
@@ -359,7 +822,6 @@
                 </div>
             </div>
 
-            <!-- 501-Leistungsübersicht oben rechts neben dem Titel -->
             <div class="top-501-box" id="header501Summary">
                 <div class="top-501-label">501 Übersicht (Letzte 100 Legs)</div>
                 <div class="top-501-stats">
@@ -383,102 +845,260 @@
             </div>
         </header>
 
-        <div class="modules-grid">
-            <!-- Erste Kachel: X01 -->
-            <a href="x01/x01.html" class="module-card x01-featured">
+        <!-- Gruppen-Tabs -->
+        <nav class="category-tabs" aria-label="Spielgruppen">
+            <button type="button" class="cat-tab active" data-cat="multiplayer" onclick="selectCategory('multiplayer')">
+                <span>Multiplayer</span>
+                <span class="tab-count">4</span>
+            </button>
+            <button type="button" class="cat-tab" data-cat="scoring" onclick="selectCategory('scoring')">
+                <span>Scoring &amp; Challenges</span>
+                <span class="tab-count">4</span>
+            </button>
+            <button type="button" class="cat-tab" data-cat="precision" onclick="selectCategory('precision')">
+                <span>Präzision &amp; Checkout</span>
+                <span class="tab-count">5</span>
+            </button>
+            <button type="button" class="cat-tab" data-cat="beta" onclick="selectCategory('beta')">
+                <span>BETA</span>
+                <span class="tab-count">1</span>
+            </button>
+        </nav>
+
+        <div class="group-header">
+            <div class="group-header-title">
+                <span class="group-dot" id="groupDot"></span>
+                <span id="groupTitle">Multiplayer</span>
+            </div>
+            <span class="group-header-sub" id="groupSub">Direkte Duelle &amp; Mehrspieler-Modi</span>
+        </div>
+
+        <div class="modules-grid" id="modulesGrid">
+            <!-- MULTIPLAYER -->
+            <a href="x01/x01.html" class="module-card x01-featured" data-group="multiplayer">
                 <div>
-                    <h2>X01</h2>
+                    <div class="game-logo-slot">
+                        <div class="logo-x01">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                <circle cx="12" cy="12" r="9.5" stroke="#e0a82e" stroke-width="2"/>
+                                <circle cx="12" cy="12" r="5" stroke="#e0a82e" stroke-width="1.5"/>
+                                <circle cx="12" cy="12" r="2" fill="#ef4444"/>
+                            </svg>
+                            <span class="logo-x01-word">X01</span>
+                        </div>
+                    </div>
                     <p>121 bis 2001 mit Single, Double In, Double Out &amp; Kombi, Legs/Sets, Bull-Off, Bot (30–100) und Ghost-Bot.</p>
                 </div>
                 <div class="module-action" style="color: var(--accent-gold);">Match starten →</div>
             </a>
 
-            <a href="powerscoring/power.html" class="module-card power">
+            <a href="killer/killer.html" class="module-card killer-card" data-group="multiplayer">
                 <div>
-                    <h2>Power Scoring</h2>
-                    <p>10 Aufnahmen à 3 Darts inkl. Bestenliste.</p>
+                    <div class="game-logo-slot">
+                        <div class="logo-killer">
+                            <span class="logo-killer-text">KILLER</span>
+                            <svg width="20" height="26" viewBox="0 0 20 26" fill="none" style="margin-left:5px;">
+                                <path d="M10 2C10 2 3 10.5 3 16C3 19.87 6.13 23 10 23C13.87 23 17 19.87 17 16C17 10.5 10 2 10 2Z" fill="#dc2626"/>
+                                <ellipse cx="7.5" cy="15.5" rx="1.6" ry="3" fill="#fca5a5" opacity="0.65"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <p>2–6 Spieler: Segment wählen, Leben aufbauen, Killer-Status sichern und Gegner eliminieren.</p>
                 </div>
-                <div class="module-action" style="color: var(--accent-green-bright);">Modul starten →</div>
+                <div class="module-action" style="color: #ff8585;">Killer starten →</div>
             </a>
 
-            <a href="121/121.html" class="module-card checkout">
+            <a href="highlow/higher-lower.html" class="module-card" data-group="multiplayer">
                 <div>
-                    <h2>121 Checkout Solo</h2>
+                    <div class="game-logo-slot">
+                        <div class="logo-highlow">
+                            <svg width="16" height="20" viewBox="0 0 16 20" fill="none">
+                                <path d="M8 2L14 9H10V18H6V9H2L8 2Z" fill="#4cd987"/>
+                            </svg>
+                            <span class="hl-high">HIGH</span>
+                            <span class="hl-low">LOW</span>
+                            <svg width="16" height="20" viewBox="0 0 16 20" fill="none">
+                                <path d="M8 18L2 11H6V2H10V11H14L8 18Z" fill="#ff6b6b"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <p>Mehrspieler-Duell: Über- oder unterbiete die Vorgabe deines Vorgängers und halte deine Leben.</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-blue);">HighLow starten →</div>
+            </a>
+
+<a href="halveit/halveit.html" class="module-card" data-group="multiplayer">
+                <div>
+                    <div class="game-logo-slot">
+                        <div class="logo-highlow">
+                            <span class="hl-high">HALVE</span>
+                            <span style="color: var(--accent-gold);">/</span>
+                            <span class="hl-low">IT</span>
+                        </div>
+                    </div>
+                    <p>Triff das Rundenziel oder riskiere die Halbierung – inkl. Classic, Random, Custom &amp; Double or Nothing.</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-green-bright);">Halve-It starten →</div>
+            </a>
+
+            <!-- SCORING & CHALLENGES -->
+            <a href="powerscoring/power.html" class="module-card powerscoring-card" data-group="scoring">
+                <div>
+                    <div class="game-logo-slot">
+                        <div class="logo-powerscoring">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                <path d="M13 2L4 14H11L9 22L20 10H13L13 2Z" fill="#facc15" stroke="#2563eb" stroke-width="1.2"/>
+                            </svg>
+                            <div class="logo-ps-words">
+                                <span class="logo-ps-top">POWER</span>
+                                <span class="logo-ps-sub">SCORING</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p>10 Aufnahmen à 3 Darts inkl. Bestenliste und Score-Auswertung.</p>
+                </div>
+                <div class="module-action" style="color: #facc15;">Modul starten →</div>
+            </a>
+
+            <a href="30D/thirtydarts.html" class="module-card" data-group="scoring">
+                <div>
+                    <div class="game-logo-slot">
+                        <div class="logo-30d">
+                            <span class="logo-30d-num">30</span>
+                            <div class="logo-30d-words">
+                                <strong>DARTS</strong>
+                                <span>Challenge</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p>Triff 30 Darts in Folge auf ein gewähltes Segment – jeder Fehlwurf setzt die Serie wieder auf 0.</p>
+                </div>
+                <div class="module-action" style="color: #ff8585;">Challenge starten →</div>
+            </a>
+
+            <a href="castle/castle.html" class="module-card" data-group="scoring">
+                <div>
+                    <div class="game-logo-slot">
+                        <div class="logo-castle">
+                            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                                <path d="M4 10V6H7V8H10V6H13V8H15V6H18V8H21V6H24V10L22 12V23H16V17C16 15.9 15.1 15 14 15C12.9 15 12 15.9 12 17V23H6V12L4 10Z" fill="#e0a82e" stroke="#f4ecdc" stroke-width="1.1"/>
+                            </svg>
+                            <div class="logo-castle-words">
+                                <strong>CASTLE BUILDER</strong>
+                                <span>Challenge</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p>Baue deine Burg in 100 Darts (Steine, Türme, Mauern) und überstehe im epischen Finale die Belagerung!</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-gold);">Burg bauen →</div>
+            </a>
+
+            <a href="RocketMission/rocket.html" class="module-card" data-group="scoring">
+                <div>
+                    <div class="game-logo-slot">
+                        <div class="logo-mars">
+                            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                                <circle cx="14" cy="14" r="7" fill="#dc2626"/>
+                                <ellipse cx="14" cy="14" rx="12" ry="4.5" transform="rotate(-24 14 14)" stroke="#93c5fd" stroke-width="1.6"/>
+                                <circle cx="23" cy="10" r="2" fill="#f4ecdc"/>
+                            </svg>
+                            <div class="logo-mars-words">
+                                <strong>MARS MISSION</strong>
+                                <span>Challenge</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p>Präzisions-Training auf das Bullseye. Tanke Treibstoff, meide Weltraumschrott und fliege live bis zum Mars!</p>
+                </div>
+                <div class="module-action" style="color: var(--accent-blue);">Rakete starten →</div>
+            </a>
+
+            <!-- PRÄZISION & CHECKOUT -->
+            <a href="121/121.html" class="module-card" data-group="precision">
+                <div>
+                    <div class="game-logo-slot">
+                        <div class="logo-121">
+                            <span class="logo-121-box">121</span>
+                            <span class="logo-121-label">Checkout Solo</span>
+                        </div>
+                    </div>
                     <p>20 Legs von 121 herunterspielen. Trainiere High-Checkouts, Doppel-Quoten und Wege.</p>
                 </div>
-                <div class="module-action" style="color: #8ec5ff;">Modul starten →</div>
+                <div class="module-action" style="color: var(--accent-blue);">Modul starten →</div>
             </a>
 
-            <a href="A1DRILL/a1.html" class="module-card drill">
+            <a href="Catch40/catch40.html" class="module-card" data-group="precision">
                 <div>
-                    <h2>A1 Drill</h2>
-                    <p>Trainingsroutine 15 bis Bull.</p>
-                </div>
-                <div class="module-action" style="color: #ff8585;">Modul starten →</div>
-            </a>
-
-            <a href="V1.5 winmau update/index.html" class="module-card segment">
-                <div>
-                    <h2>Segmenttraining</h2>
-                    <p>Gezieltes Wurftraining auf frei wählbare Zahlen mit Trefferquote.</p>
-                </div>
-                <div class="module-action" style="color: var(--accent-gold);">Modul starten →</div>
-            </a>
-
-            <a href="Catch40/catch40.html" class="module-card power">
-                <div>
-                    <h2>Catch 40</h2>
+                    <div class="game-logo-slot">
+                        <div class="logo-catch40">
+                            <span class="c40-word">CATCH</span>
+                            <span class="c40-num">40</span>
+                        </div>
+                    </div>
                     <p>Alle Checkouts von 61 bis 100 in maximal 6 Darts spielen. Trainiere präzise 2- und 3-Dart-Finishes.</p>
                 </div>
                 <div class="module-action" style="color: var(--accent-green-bright);">Modul starten →</div>
             </a>
 
-            <a href="JDC/jdc.html" class="module-card checkout">
+            <a href="JDC/jdc.html" class="module-card" data-group="precision">
                 <div>
-                    <h2>JDC Challenge</h2>
+                    <div class="game-logo-slot">
+                        <div class="logo-jdc">
+                            <span class="logo-jdc-shield">JDC</span>
+                            <span class="logo-jdc-sub">Challenge</span>
+                        </div>
+                    </div>
                     <p>Das offizielle Jugend-Training: Shanghai 10–15, Doubles 1–20 + Bull und Shanghai 15–20 inkl. Shirt-Stufen.</p>
                 </div>
-                <div class="module-action" style="color: #8ec5ff;">Modul starten →</div>
+                <div class="module-action" style="color: var(--accent-blue);">Modul starten →</div>
             </a>
 
-            <a href="castle/castle.html" class="module-card drill">
+            <a href="A1DRILL/a1.html" class="module-card" data-group="precision">
                 <div>
-                    <h2>Castle Builder Challenge</h2>
-                    <p>Baue deine Burg in 100 Darts (Steine, Türme, Mauern) und überstehe im epischen Finale die Belagerung!</p>
+                    <div class="game-logo-slot">
+                        <div class="logo-a1">
+                            <span class="logo-a1-badge">A1</span>
+                            <span class="logo-a1-word">DRILL</span>
+                        </div>
+                    </div>
+                    <p>Trainingsroutine 15 bis Bull.</p>
                 </div>
-                <div class="module-action" style="color: #ff8585;">Burg bauen →</div>
+                <div class="module-action" style="color: #ff8585;">Modul starten →</div>
             </a>
 
-            <a href="RocketMission/rocket.html" class="module-card checkout">
+            <a href="segment/index.html" class="module-card" data-group="precision">
                 <div>
-                    <h2>Mars Mission Challenge</h2>
-                    <p>Präzisions-Training auf das Bullseye. Tanke Treibstoff, meide Weltraumschrott und fliege live bis zum Mars!</p>
-                </div>
-                <div class="module-action" style="color: #8ec5ff;">Rakete starten →</div>
-            </a>
-
-            <a href="BETA/power/power.html" class="module-card power">
-                <div>
-                    <h2>Powerscoring (BETA)</h2>
-                    <p>10 Aufnahmen à 3 Darts inkl. Bestenliste.</p>
-                </div>
-                <div class="module-action" style="color: var(--accent-green-bright);">Modul starten →</div>
-            </a>
-
-            <a href="BETA/segment/segmenttraining.html" class="module-card checkout">
-                <div>
-                    <h2>Segmenttraining (BETA)</h2>
+                    <div class="game-logo-slot">
+                        <div class="logo-segment">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 12L6 3.5C7.7 2.5 9.8 2 12 2C14.2 2 16.3 2.5 18 3.5L12 12Z" fill="#e0a82e" stroke="#f4ecdc" stroke-width="1.2"/>
+                                <circle cx="12" cy="12" r="9.5" stroke="#454d5b" stroke-width="1.3"/>
+                            </svg>
+                            <span>SEGMENTTRAINING</span>
+                        </div>
+                    </div>
                     <p>Gezieltes Wurftraining auf frei wählbare Zahlen mit Trefferquote.</p>
                 </div>
-                <div class="module-action" style="color: #8ec5ff;">Modul starten →</div>
+                <div class="module-action" style="color: var(--accent-gold);">Modul starten →</div>
             </a>
 
-            <a href="30D/thirtydarts.html" class="module-card drill">
+            <!-- BETA -->
+            <a href="BETA/segment/segmenttraining.html" class="module-card" data-group="beta">
                 <div>
-                    <h2>30 Darts Challenge (BETA)</h2>
-                    <p>Triff 30 Darts in Folge auf ein gewähltes Segment – jeder Fehlwurf setzt die Serie wieder auf 0.</p>
+                    <div class="game-logo-slot">
+                        <div class="logo-segment is-beta">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 12L6 3.5C7.7 2.5 9.8 2 12 2C14.2 2 16.3 2.5 18 3.5L12 12Z" fill="#8ec5ff" stroke="#f4ecdc" stroke-width="1.2"/>
+                                <circle cx="12" cy="12" r="9.5" stroke="#454d5b" stroke-width="1.3"/>
+                            </svg>
+                            <span>SEGMENTTRAINING</span>
+                            <span class="beta-pill">BETA</span>
+                        </div>
+                    </div>
+                    <p>Gezieltes Wurftraining auf frei wählbare Zahlen mit Trefferquote (Testversion).</p>
                 </div>
-                <div class="module-action" style="color: var(--accent-green-bright);">Challenge starten →</div>
+                <div class="module-action" style="color: var(--accent-blue);">Modul starten →</div>
             </a>
         </div>
 
@@ -503,6 +1123,86 @@
     <div id="flashMessage" class="flash-message"></div>
 
     <script>
+        const CATEGORY_META = {
+            multiplayer: {
+                title: "Multiplayer",
+                sub: "Direkte Duelle & Mehrspieler-Modi",
+                color: "var(--accent-gold)"
+            },
+            scoring: {
+                title: "Scoring & Challenges",
+                sub: "Highscores, Serien & Abenteuer-Challenges",
+                color: "var(--accent-green-bright)"
+            },
+            precision: {
+                title: "Präzision & Checkout",
+                sub: "Doppel-Training, Finish-Wege & Routinen",
+                color: "var(--accent-blue)"
+            },
+            beta: {
+                title: "BETA",
+                sub: "Module in Erprobung",
+                color: "#ff8585"
+            }
+        };
+
+        const ACTIVE_CAT_KEY = "hub_active_category_v1";
+
+        function selectCategory(catKey, skipSave = false) {
+            const meta = CATEGORY_META[catKey] || CATEGORY_META.multiplayer;
+            if (!skipSave) {
+                try { sessionStorage.setItem(ACTIVE_CAT_KEY, catKey); } catch (_) {}
+            }
+
+            document.querySelectorAll(".cat-tab").forEach(btn => {
+                const isMatch = btn.dataset.cat === catKey;
+                btn.classList.remove("active");
+                if (isMatch) {
+                    void btn.offsetWidth;
+                    btn.classList.add("active");
+                }
+            });
+
+            const titleEl = document.getElementById("groupTitle");
+            const subEl = document.getElementById("groupSub");
+            const dotEl = document.getElementById("groupDot");
+            if (titleEl) titleEl.textContent = meta.title;
+            if (subEl) subEl.textContent = meta.sub;
+            if (dotEl) dotEl.style.background = meta.color;
+
+            const cards = document.querySelectorAll("#modulesGrid .module-card");
+            let visibleIndex = 0;
+            cards.forEach(card => {
+                card.classList.remove("plop-in", "plop-click");
+                if (card.dataset.group === catKey) {
+                    card.style.display = "flex";
+                    card.style.animationDelay = `${visibleIndex * 42}ms`;
+                    void card.offsetWidth;
+                    card.classList.add("plop-in");
+                    visibleIndex++;
+                } else {
+                    card.style.display = "none";
+                }
+            });
+        }
+
+        function bindCardPlopClicks() {
+            document.querySelectorAll("#modulesGrid .module-card").forEach(card => {
+                card.addEventListener("click", (e) => {
+                    const href = card.getAttribute("href");
+                    if (!href || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                    e.preventDefault();
+                    card.classList.remove("plop-in", "plop-click");
+                    card.style.animationDelay = "0ms";
+                    void card.offsetWidth;
+                    card.classList.add("plop-click");
+                    setTimeout(() => {
+                        window.location.href = href;
+                    }, 175);
+                });
+            });
+        }
+
         function updateHeader501Stats() {
             const legHistory = JSON.parse(localStorage.getItem("x01LegHistory") || "[]");
             const legs501 = legHistory.filter(l => Number(l.startPoints) === 501).slice(-100);
@@ -531,6 +1231,12 @@
             document.getElementById("hub501Co").textContent = coRate;
         }
 
+        function initHubView() {
+            updateHeader501Stats();
+            const savedCat = sessionStorage.getItem(ACTIVE_CAT_KEY) || "multiplayer";
+            selectCategory(savedCat, true);
+        }
+
         function login() {
             const password = document.getElementById("password").value;
 
@@ -538,7 +1244,7 @@
                 document.getElementById("login-screen").style.display = "none";
                 document.getElementById("app").style.display = "block";
                 sessionStorage.setItem("loggedIn", "true");
-                updateHeader501Stats();
+                initHubView();
             } else {
                 alert("Falsches Passwort");
             }
@@ -548,11 +1254,12 @@
             if (sessionStorage.getItem("loggedIn") === "true") {
                 document.getElementById("login-screen").style.display = "none";
                 document.getElementById("app").style.display = "block";
-                updateHeader501Stats();
+                initHubView();
             }
         });
 
         document.addEventListener("DOMContentLoaded", () => {
+            bindCardPlopClicks();
             const pwInput = document.getElementById("password");
             if (pwInput) {
                 pwInput.addEventListener("keydown", e => {

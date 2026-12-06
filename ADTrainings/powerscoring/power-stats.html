@@ -21,15 +21,15 @@
             .kpi-grid { grid-template-columns: repeat(2, 1fr); }
         }
         .kpi-card {
-            background: #131926;
-            border: 1px solid rgba(0, 229, 255, 0.15);
+            background: #0f1626;
+            border: 1px solid rgba(255, 200, 61, 0.15);
             border-radius: 14px;
             padding: 18px;
             text-align: center;
         }
         .kpi-title {
             font-size: 11px;
-            color: #8ca1b3;
+            color: #8b9bb8;
             text-transform: uppercase;
             letter-spacing: 1px;
             font-weight: 700;
@@ -39,10 +39,10 @@
             font-weight: 800;
             margin-top: 8px;
         }
-        .green { color: #00ffa2; }
+        .green { color: #3ddc97; }
         .stats-panel {
-            background: #131926;
-            border: 1px solid rgba(0, 229, 255, 0.12);
+            background: #0f1626;
+            border: 1px solid rgba(255, 200, 61, 0.12);
             border-radius: 16px;
             padding: 24px;
             margin-bottom: 20px;
@@ -50,7 +50,7 @@
         .panel-title {
             font-size: 12px;
             letter-spacing: 1.5px;
-            color: #64748b;
+            color: #6b7a99;
             font-weight: 700;
             margin-bottom: 14px;
         }
@@ -65,30 +65,30 @@
             font-size: 14px;
         }
         th {
-            color: #8ca1b3;
+            color: #8b9bb8;
             font-size: 12px;
             text-transform: uppercase;
         }
         .rank-1 { color: #ffd700; font-weight: bold; }
-        .rank-2 { color: #e2e8f0; font-weight: bold; }
+        .rank-2 { color: #e6ecf8; font-weight: bold; }
         .rank-3 { color: #cd7f32; font-weight: bold; }
     </style>
 </head>
 <body>
 
     <header style="text-align: center; margin-bottom: 28px;">
-        <h1 style="font-size: 38px; font-weight: 800; letter-spacing: 2px; color: #00e5ff; text-shadow: 0 0 20px rgba(0, 229, 255, 0.45);">
+        <h1 style="font-size: 38px; font-weight: 800; letter-spacing: 2px; color: #ffc83d; text-shadow: 0 0 20px rgba(255, 200, 61, 0.45);">
             POWER SCORING STATISTIK
         </h1>
-        <p style="color: #8ca1b3; font-size: 14px; margin-top: 6px;">
+        <p style="color: #8b9bb8; font-size: 14px; margin-top: 6px;">
             Langzeit-Auswertung • Abgeschlossene 30-Dart Einheiten
         </p>
         <div class="status-control-container" style="margin-top: 18px;">
             <button id="a1LinkBtn" onclick="window.location.href='power.html'">
-                🎯 Zurück zum Power Scoring
+                Zurück zum Power Scoring
             </button>
             <button id="resetBoardBtn" onclick="clearPowerHistory()">
-                🗑️ Statistik löschen
+                Statistik löschen
             </button>
         </div>
     </header>
@@ -201,7 +201,7 @@
             tbody.innerHTML = "";
 
             if (history.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#8ca1b3; padding:24px;">Noch keine abgeschlossenen Power Scoring Einheiten vorhanden.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#8b9bb8; padding:24px;">Noch keine abgeschlossenen Power Scoring Einheiten vorhanden.</td></tr>`;
                 return;
             }
 
@@ -211,8 +211,8 @@
                 tr.innerHTML = `
                     <td class="${rankClass}">#${idx + 1}</td>
                     <td>${entry.date}</td>
-                    <td style="color:#00ffa2; font-weight:bold;">${entry.totalScore} Pkt.</td>
-                    <td style="color:#00e5ff;">${entry.average.toFixed(1)}</td>
+                    <td style="color:#3ddc97; font-weight:bold;">${entry.totalScore} Pkt.</td>
+                    <td style="color:#ffc83d;">${entry.average.toFixed(1)}</td>
                     <td>${entry.triples || 0}</td>
                 `;
                 tbody.appendChild(tr);

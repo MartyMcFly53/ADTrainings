@@ -206,6 +206,10 @@ ws.onmessage = (msg) => {
                     switchToOtherHumanTurn(state.activePlayer === "user" ? "bot" : "user");
                 } else if (state.activePlayer === "user") {
                     switchToBotTurn();
+                } else if (state.activePlayer === "bot") {
+                    updateScoreboardUI();
+                    document.getElementById("turnStatusMessage").textContent = "Bot wirft...";
+                    setTimeout(() => executeBotTurn(), 600);
                 }
             }
         }
@@ -296,7 +300,6 @@ function undoLastUserThrow() {
         return;
     }
 
-    // Fallback, wenn nur ein aktueller Wurf im Zug vorhanden ist
     if (state.currentTurnDarts.length > 0) {
         state.currentTurnDarts.pop();
         state.turnBusted = false;
@@ -316,6 +319,7 @@ function undoLastUserThrow() {
             "Letzter Pfeil der aktuellen Aufnahme entfernt.";
     }
 }
+
 function confirmManualTurnAdvance() {
     if (state.phase !== "playing") return;
 
@@ -663,17 +667,21 @@ function beginNewLeg(starter, requireInitialTakeout = false) {
     updateMatchHeaderInfo();
     updateScoreboardUI();
 
-    // Nur wenn ein Mensch anwirft und Pfeile gezogen werden müssen, auf Takeout warten.
-    // Wenn der Bot das neue Leg beginnt, darf er sofort loswerfen!
     if (requireInitialTakeout && (state.activePlayer === "user" || isTwoPlayerMode())) {
         state.waitingForTakeout = true;
         updateBoardBadge("takeout", true);
         document.getElementById("turnStatusMessage").textContent = "Bitte Pfeile ziehen – dann startet das nächste Leg!";
     } else if (!isTwoPlayerMode() && state.activePlayer === "bot") {
-        state.waitingForTakeout = false;
-        updateBoardBadge("ready", false);
-        document.getElementById("turnStatusMessage").textContent = "Bot hat Anwurf...";
-        setTimeout(() => executeBotTurn(), 800);
+        if (state.waitingForTakeout || state.lastBoardThrowsCount > 0) {
+            state.waitingForTakeout = true;
+            updateBoardBadge("takeout", true);
+            document.getElementById("turnStatusMessage").textContent = "Bitte Pfeile ziehen – danach wirft der Bot!";
+        } else {
+            state.waitingForTakeout = false;
+            updateBoardBadge("ready", false);
+            document.getElementById("turnStatusMessage").textContent = "Bot hat Anwurf...";
+            setTimeout(() => executeBotTurn(), 800);
+        }
     } else {
         state.waitingForTakeout = false;
         updateBoardBadge("ready", false);
@@ -1053,17 +1061,25 @@ function applyUserDartCorrection(mult) {
     }
 }
 
-/* ---------- Bot-Zug ---------- */
+/* ---------- Bot-Zug (wartet auf Herausziehen der Spieler-Pfeile) ---------- */
 function switchToBotTurn() {
     pushUndoSnapshot();
     if (checkMaxRoundsReached()) return;
 
     state.activePlayer = "bot";
     state.currentTurnDarts = [];
-    state.waitingForTakeout = false;
+
+    if (state.waitingForTakeout || state.lastBoardThrowsCount > 0) {
+        state.waitingForTakeout = true;
+        updateBoardBadge("takeout", true);
+        updateScoreboardUI();
+        document.getElementById("turnStatusMessage").textContent =
+            "Bitte Pfeile ziehen – danach wirft der Bot!";
+        return;
+    }
+
     updateScoreboardUI();
     document.getElementById("turnStatusMessage").textContent = "Bot wirft...";
-
     setTimeout(() => executeBotTurn(), 800);
 }
 
@@ -1079,7 +1095,7 @@ function formatPointsAsDartLabel(pts, isDoubleFinish = false) {
 }
 
 function executeBotTurn() {
-    if (state.phase !== "playing" || state.activePlayer !== "bot" || isTwoPlayerMode()) return;
+    if (state.phase !== "playing" || state.activePlayer !== "bot" || isTwoPlayerMode() || state.waitingForTakeout) return;
 
     const needsDoubleOut = config.inOutMode === "double_out" || config.inOutMode === "double_in_out";
 
@@ -1286,7 +1302,6 @@ function handleLegWon(winner, byRoundLimit = false) {
     const infoText = byRoundLimit ? "Rundenlimit erreicht!" : `${winnerLabel} checkt das Leg!`;
     document.getElementById("turnStatusMessage").textContent = `${infoText} Nächstes Leg startet...`;
 
-    // Nur Pfeileziehen abwarten, wenn ein Mensch das Leg gecheckt hat
     const needsTakeoutBeforeNextLeg = !byRoundLimit && (winner === "user" || isTwoPlayerMode());
 
     setTimeout(() => {
@@ -1507,7 +1522,13 @@ function updateScoreboardUI() {
 
     const undoBtn = document.getElementById("undoLastDartBtn");
     if (undoBtn) {
-        undoBtn.disabled = userUndoStack.length === 0 || state.phase !== "playing";
+        const canUndo = state.phase === "playing" && (
+            userUndoStack.length > 0 ||
+            state.currentTurnDarts.length > 0 ||
+            state.chalkUserRows.length > 0 ||
+            state.chalkBotRows.length > 0
+        );
+        undoBtn.disabled = !canUndo;
     }
 
     const nextBtn = document.getElementById("manualNextBtn");

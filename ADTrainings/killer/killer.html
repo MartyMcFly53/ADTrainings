@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Killer - Autodarts</title>
+  <link rel="stylesheet" href="killer.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <h1 class="horror-title">KILLER</h1>
+      <p class="subtitle">MEHRSPIELER • RUNDE 1: SEGMENT FINDEN • LEBEN AUFBAUEN • KILLER WERDEN</p>
+
+      <div class="header-actions">
+        <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
+        <button type="button" class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
+        <button type="button" class="hdr-btn" onclick="abortGame()">Abbrechen</button>
+        <button type="button" class="hdr-btn" onclick="changeBoardIp()">IP</button>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <!-- SETUP -->
+    <section id="setupScreen" class="card">
+      <div class="sec-label">1. Anzahl Spieler wählen (2 bis 6)</div>
+      <div class="count-grid" id="playerCountGrid"></div>
+
+      <div class="sec-label">2. Welche Trefferarten zählen? (Segment finden, Aufbau &amp; Abzug)</div>
+      <div class="mode-grid" id="hitModeGrid">
+        <div class="choice-tile selected" data-mode="all" onclick="selectHitMode('all', this)">
+          <div>ALLE SEGMENTE DER ZAHL</div>
+          <div style="font-size:11px; opacity:0.85;">Single = 1 • Double = 2 • Triple = 3</div>
+        </div>
+        <div class="choice-tile" data-mode="double_only" onclick="selectHitMode('double_only', this)">
+          <div>NUR DOUBLE</div>
+          <div style="font-size:11px; opacity:0.85;">Nur Double zählt (Wert: 2)</div>
+        </div>
+        <div class="choice-tile" data-mode="triple_only" onclick="selectHitMode('triple_only', this)">
+          <div>NUR TRIPLE</div>
+          <div style="font-size:11px; opacity:0.85;">Nur Triple zählt (Wert: 3)</div>
+        </div>
+      </div>
+
+      <div class="sec-label">3. Spielernamen (Segmente werden in Runde 1 erworfen)</div>
+      <div class="names-grid" id="playerNamesGrid"></div>
+
+      <div class="sec-label">4. Leben &amp; Legs</div>
+      <div class="inline-settings">
+        <label>
+          Leben (Start &amp; Killer-Ziel):
+          <input type="number" id="maxLivesInput" min="1" max="10" value="5">
+        </label>
+        <label>
+          Ziel-Legs (First to):
+          <input type="number" id="targetLegsInput" min="1" max="15" value="1">
+        </label>
+      </div>
+
+      <button type="button" class="start-btn" onclick="startKillerGame()">Killer starten</button>
+    </section>
+
+    <!-- LIVE SPIEL -->
+    <section id="gameScreen" style="display: none;">
+      <div class="card" style="padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div id="gameFormatBanner" style="font-size: 13px; font-weight: 700; color: var(--accent-gold);">
+          KILLER • RUNDE 1: SEGMENT SUCHEN
+        </div>
+        <div id="activeTurnBanner" style="font-size: 14px; font-weight: 700; color: var(--accent-green-bright);">
+          Am Zug: Spieler 1
+        </div>
+      </div>
+
+      <div class="killer-arena">
+        <!-- Links: Animiertes Dartboard -->
+        <div class="board-panel">
+          <div class="board-banner">
+            <div class="board-banner-title" id="boardActionTitle">Runde 1: Segment finden</div>
+            <div class="board-banner-sub" id="boardActionSub">Wirf ein freies Segment, um deine Zahl festzulegen.</div>
+          </div>
+          <canvas id="killerBoardCanvas"></canvas>
+        </div>
+
+        <!-- Rechts: Spieleranzeige (Screenshot-Stil ohne Initialen-Kreis) -->
+        <div class="players-stack" id="playersGrid"></div>
+      </div>
+
+      <!-- Aktuelle Aufnahme & Steuerung -->
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div class="sec-label" style="margin-bottom: 0;">AKTUELLE AUFNAHME (ZUM KORRIGIEREN / NACHTRAGEN ANKLICKEN)</div>
+          <div id="turnRuleHint" style="font-size: 13px; font-weight: 700; color: var(--cream-dim);"></div>
+        </div>
+
+        <div class="throws-row">
+          <div class="throw-box" onclick="openCorrection(0)">
+            <div class="sec-label" style="text-align: center;">PFEIL 1</div>
+            <div id="throw1" style="font-size: 20px; font-weight: 700;">-</div>
+          </div>
+          <div class="throw-box" onclick="openCorrection(1)">
+            <div class="sec-label" style="text-align: center;">PFEIL 2</div>
+            <div id="throw2" style="font-size: 20px; font-weight: 700;">-</div>
+          </div>
+          <div class="throw-box" onclick="openCorrection(2)">
+            <div class="sec-label" style="text-align: center;">PFEIL 3</div>
+            <div id="throw3" style="font-size: 20px; font-weight: 700;">-</div>
+          </div>
+        </div>
+
+        <div class="turn-controls-bar">
+          <button type="button" class="hdr-btn" id="undoBtn" onclick="undoLastAction()" disabled>
+            ↩ Zurück zum letzten Wurf
+          </button>
+
+          <button type="button" class="next-turn-btn" id="nextTurnBtn" onclick="manualAdvanceTurn()">
+            Weiter →
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Pfeilkorrektur-Modal -->
+  <div class="modal-bg" id="corrModal">
+    <div class="modal-card">
+      <div class="sec-label" style="text-align: center; color: var(--accent-gold);" id="corrModalTitle">PFEIL KORRIGIEREN</div>
+      <div class="corr-num-grid" id="corrNumGrid"></div>
+      <div class="corr-mult-row" id="corrMultRow"></div>
+      <button type="button" class="hdr-btn" style="margin-top: 16px;" onclick="closeCorrection()">Abbrechen</button>
+    </div>
+  </div>
+
+  <!-- Sieger-Modal -->
+  <div class="modal-bg" id="winModal">
+    <div class="modal-card">
+      <div class="sec-label" style="text-align: center; color: var(--accent-gold);" id="winModalSub">LEG BEENDET</div>
+      <h2 style="font-family: 'Nosifer', cursive; font-size: 24px; margin: 12px 0; color: var(--accent-green-bright);" id="winModalTitle">
+        SPIELER 1 GEWINNT!
+      </h2>
+      <p id="winModalReason" style="color: var(--cream-dim); font-size: 15px; margin-bottom: 20px;"></p>
+      <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;" id="winModalActions"></div>
+    </div>
+  </div>
+
+  <script src="killer.js"></script>
+</body>
+</html>

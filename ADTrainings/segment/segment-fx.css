@@ -1,0 +1,51 @@
+/* ==========================================
+   SEGMENT FX – Animationen (nach style.css laden)
+========================================== */
+#fxCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1200; }
+
+/* Wurfband: jeder Dart als Feld, in 3er-Gruppen */
+.band { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; margin-top: 20px; }
+.band-g { display: flex; gap: 4px; }
+.bp { width: 20px; height: 26px; border-radius: 6px; border: 1px solid var(--line); background: #12151a; transition: .25s; }
+.bp.hit { background: var(--green); border-color: rgba(255,255,255,.4); box-shadow: 0 0 10px rgba(56,210,124,.5); }
+.bp.hit.m2 { background: #4aa3ff; box-shadow: 0 0 10px rgba(74,163,255,.5); } .bp.hit.m3 { background: var(--amber); box-shadow: 0 0 12px rgba(255,181,49,.6); }
+.bp.near { background: rgba(255,181,49,.3); border-color: var(--amber); } .bp.miss { background: rgba(229,72,77,.28); border-color: rgba(229,72,77,.7); }
+.bp.cur { border-color: var(--amber); box-shadow: 0 0 12px rgba(255,181,49,.5); }
+.fx-wrap { position: relative; }
+
+/* Donut */
+.donut { position: relative; width: 190px; height: 190px; margin: 4px auto 6px; }
+.donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.donut .trk { fill: none; stroke: #1d2027; stroke-width: 9; }
+.donut .val { fill: none; stroke: url(#dg); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 0 100; transition: stroke-dasharray .7s cubic-bezier(.2,.8,.2,1); }
+.donut .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.donut .mid b { font-family: Oswald, sans-serif; font-size: 46px; font-weight: 600; line-height: 1; } .donut .mid small { font: 400 10px 'IBM Plex Mono', monospace; letter-spacing: 2px; color: var(--muted); margin-top: 4px; }
+.streak-line { display: flex; justify-content: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; font: 500 12px 'IBM Plex Mono', monospace; color: var(--muted); }
+.streak-line span { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; } .streak-line b { color: var(--cream); font-weight: 500; } .streak-line .on { border-color: var(--green); color: var(--green); } .streak-line .on b { color: var(--green); }
+
+.fx-pts { position: absolute; left: 50%; top: 34%; z-index: 5; pointer-events: none; font-family: Oswald, sans-serif; font-weight: 700; font-size: 50px; text-shadow: 0 0 22px currentColor, 0 3px 0 rgba(0,0,0,.5); }
+.fx-toast { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); z-index: 6; pointer-events: none; font-family: Oswald, sans-serif; font-weight: 700; font-size: 32px; letter-spacing: 3px; color: var(--amber); text-shadow: 0 0 22px rgba(255,181,49,.8), 0 3px 0 rgba(0,0,0,.5); white-space: nowrap; }
+.fx-banner { position: fixed; inset: 0; z-index: 1150; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(12,13,16,.2), rgba(0,0,0,.78)); }
+.fx-banner b { font-family: Oswald, sans-serif; font-weight: 700; font-size: clamp(64px, 15vw, 190px); line-height: 1; letter-spacing: 8px; color: var(--cream); text-shadow: 0 0 40px rgba(255,181,49,.7), 0 8px 0 rgba(0,0,0,.5); }
+.fx-banner span { margin-top: 12px; font: 500 18px 'IBM Plex Mono', monospace; letter-spacing: 6px; color: var(--amber); }
+
+@media (prefers-reduced-motion: no-preference) {
+  h1 { animation: fxTitle 1s cubic-bezier(.2,.8,.2,1) both; } @keyframes fxTitle { from { opacity: 0; letter-spacing: 26px; } }
+  .settings, .top-grid > .panel { animation: fxRise .55s cubic-bezier(.2,.8,.2,1) both; } .top-grid > :nth-child(2) { animation-delay: .08s; } .top-grid > :nth-child(3) { animation-delay: .16s; }
+  @keyframes fxRise { from { opacity: 0; transform: translateY(18px); } }
+  .status-takeout::before { animation: fxBlink 1s ease-in-out infinite; } @keyframes fxBlink { 50% { opacity: .25; } }
+  .bp.new { animation: fxBp .5s cubic-bezier(.3,1.7,.5,1); } @keyframes fxBp { 0% { transform: scale(.3); } 55% { transform: scale(1.5); filter: brightness(1.6); } 100% { transform: none; } }
+  .bp.cur { animation: fxPip 1.4s ease-in-out infinite; } @keyframes fxPip { 50% { box-shadow: 0 0 20px rgba(255,181,49,.85); } }
+  .throw-card.land { animation: fxLand .4s cubic-bezier(.3,1.5,.5,1); } @keyframes fxLand { from { transform: translateY(-12px) scale(.92); opacity: .4; } }
+  .throw-card.m3 { animation: fxTrip .7s ease; } @keyframes fxTrip { 35% { transform: scale(1.08); border-color: var(--amber); box-shadow: 0 0 30px rgba(255,181,49,.6); } }
+  .throw-card.miss { animation: fxMissC .45s ease; } @keyframes fxMissC { 20%,60% { transform: translateX(-6px); border-color: var(--red); } 40%,80% { transform: translateX(6px); } }
+  .fx-pts { animation: fxPts 1.2s cubic-bezier(.2,.8,.2,1) forwards; } @keyframes fxPts { 0% { opacity: 0; transform: translate(-50%, 14px) scale(.5); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.2); } 35% { transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -64px); } }
+  .fx-toast { animation: fxToast 1.5s cubic-bezier(.2,.8,.2,1) forwards; } @keyframes fxToast { 0% { opacity: 0; transform: translate(-50%, 16px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 35% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -18px); } }
+  .fx-banner { animation: fxBan 3.4s ease forwards; } @keyframes fxBan { 0% { opacity: 0; } 8% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+  .fx-banner b { animation: fxSlam .7s cubic-bezier(.2,1.4,.4,1) both; } @keyframes fxSlam { 0% { transform: scale(3.2); opacity: 0; filter: blur(12px); } 60% { opacity: 1; filter: none; } 100% { transform: scale(1); } }
+  .fx-bump { animation: fxBump .35s ease; display: inline-block; } @keyframes fxBump { 40% { transform: scale(1.2); } }
+  .tgt-big.swap { animation: fxSwap .6s cubic-bezier(.2,1.2,.3,1); } @keyframes fxSwap { from { opacity: 0; transform: translateY(-18px) scale(.7); } }
+  .modal:not(.hidden) .modal-content { animation: fxPop .35s cubic-bezier(.3,1.4,.5,1); } @keyframes fxPop { from { opacity: 0; transform: scale(.9) translateY(10px); } }
+  .flash-message { animation: fxFlashIn .25s ease; } @keyframes fxFlashIn { from { opacity: 0; transform: translate(-50%, -14px); } }
+  .stat-card.entry { animation: fxRise .45s ease both; }
+}

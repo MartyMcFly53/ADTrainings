@@ -25,7 +25,7 @@ ws.onerror = (err) => console.error("WS Fehler:", err);
 ws.onclose = () => {
     const badge = document.getElementById("boardStatusBadge");
     if (badge) {
-        badge.textContent = "🔴 Board getrennt";
+        badge.textContent = "Board getrennt";
         badge.className = "";
     }
 };
@@ -71,13 +71,13 @@ function updateBoardStatusUI(status, isWaitingTakeout) {
     if (!badge) return;
 
     if (isWaitingTakeout || status === "takeout") {
-        badge.textContent = "🎯 Bitte Pfeile ziehen (Takeout)";
+        badge.textContent = "Bitte Pfeile ziehen (Takeout)";
         badge.className = "status-takeout";
     } else if (status === "throw" || status === "throwDetected" || status === "waitingForThrow" || status === "ready" || status === "idle") {
-        badge.textContent = "🟢 Bereit zum Werfen";
+        badge.textContent = "Bereit zum Werfen";
         badge.className = "status-ready";
     } else {
-        badge.textContent = `⚡ Status: ${status || "Verbunden"}`;
+        badge.textContent = `Status: ${status || "Verbunden"}`;
         badge.className = "status-ready";
     }
 }
@@ -178,8 +178,8 @@ function finishPowerSession() {
     const resultText = document.getElementById("modalResultText");
     if (resultText) {
         resultText.innerHTML = `
-            Gesamtscore: <b style="color:#00ffa2; font-size:18px;">${totalScore} Punkte</b><br>
-            3-Dart Average: <b style="color:#00e5ff; font-size:18px;">${threeDartAvg}</b><br>
+            Gesamtscore: <b style="color:#3ddc97; font-size:18px;">${totalScore} Punkte</b><br>
+            3-Dart Average: <b style="color:#ffc83d; font-size:18px;">${threeDartAvg}</b><br>
             Platz in Bestenliste: <b>#${rank}</b>
         `;
     }
@@ -191,7 +191,7 @@ function finishPowerSession() {
             const row = document.createElement("div");
             row.style.cssText = "display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px;";
             if (entry.id === sessionRecord.id) {
-                row.style.color = "#00e5ff";
+                row.style.color = "#ffc83d";
                 row.style.fontWeight = "bold";
             }
             row.innerHTML = `<span>#${idx + 1} (${entry.date})</span> <span><b>${entry.totalScore} Pkt.</b></span>`;

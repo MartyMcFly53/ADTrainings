@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Halve-It – Dart Training Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="halveit.css">
+</head>
+<body>
+    <header class="top-header">
+        <div class="brand-block">
+            <div class="halve-logo">
+                <span class="hl-part-a">HALVE</span>
+                <span class="hl-slash">/</span>
+                <span class="hl-part-b">IT</span>
+            </div>
+            <div class="brand-sub">DART TRAINING HUB • PRÄZISION &amp; RISIKO</div>
+        </div>
+
+        <div class="header-actions">
+            <div id="boardStatusBadge" class="status-badge status-disconnected">Board getrennt</div>
+            <button type="button" class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
+            <button type="button" class="hdr-btn" onclick="changeBoardIp()">IP</button>
+            <button type="button" class="hdr-btn" onclick="abortGame()">Abbrechen</button>
+            <a href="../index.html" class="hdr-btn">Startseite</a>
+        </div>
+    </header>
+
+    <!-- Kompaktes Setup mit Dropdown-Kachel-Popovers -->
+    <main id="setupScreen" class="setup-wrap">
+        <section class="setup-card">
+            <div class="setup-head">
+                <h1>HALVE-IT SETUP</h1>
+                <p>Kompakte Auswahl – klicke ein Feld an, um die Kacheln aufzuklappen.</p>
+            </div>
+
+            <div class="dropdown-row-grid">
+                <div class="dd-field" id="ddPlayerCount">
+                    <label class="dd-label">SPIELERANZAHL</label>
+                    <button type="button" class="dd-trigger" onclick="toggleDropdown('playerCount', event)">
+                        <span id="ddPlayerCountVal">2 Spieler</span>
+                        <span class="dd-arrow">▾</span>
+                    </button>
+                    <div class="dd-popover" id="popoverPlayerCount">
+                        <div class="mini-tile-grid cols-3" id="tilesPlayerCount"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddGameMode">
+                    <label class="dd-label">RUNDENMODUS</label>
+                    <button type="button" class="dd-trigger" onclick="toggleDropdown('gameMode', event)">
+                        <span id="ddGameModeVal">Classic (9 Runden)</span>
+                        <span class="dd-arrow">▾</span>
+                    </button>
+                    <div class="dd-popover" id="popoverGameMode">
+                        <div class="mini-tile-grid cols-3" id="tilesGameMode"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddPenaltyMode">
+                    <label class="dd-label">FEHLRUNDEN-STRAFE</label>
+                    <button type="button" class="dd-trigger" onclick="toggleDropdown('penaltyMode', event)">
+                        <span id="ddPenaltyModeVal">Halbieren (÷2)</span>
+                        <span class="dd-arrow">▾</span>
+                    </button>
+                    <div class="dd-popover" id="popoverPenaltyMode">
+                        <div class="mini-tile-grid cols-2" id="tilesPenaltyMode"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="customTargetsBlock" class="custom-targets-box" style="display: none;">
+                <div class="custom-top-bar">
+                    <div class="dd-field" id="ddCustomTarget" style="flex: 1; min-width: 220px;">
+                        <label class="dd-label">ZIELE HINZUFÜGEN (KLICKEN ZUM AUFKLAPPEN)</label>
+                        <button type="button" class="dd-trigger" onclick="toggleDropdown('customTarget', event)">
+                            <span id="ddCustomTargetVal">Ziel-Kacheln wählen …</span>
+                            <span class="dd-arrow">▾</span>
+                        </button>
+                        <div class="dd-popover wide" id="popoverCustomTarget">
+                            <div class="mini-tile-grid cols-6" id="tilesCustomTarget"></div>
+                        </div>
+                    </div>
+                    <button type="button" class="mini-action-btn" onclick="resetCustomToClassic()">Classic laden</button>
+                    <button type="button" class="mini-action-btn danger" onclick="clearCustomTargets()">Leeren</button>
+                </div>
+                <div class="selected-targets-strip" id="selectedTargetsList"></div>
+            </div>
+
+            <div class="options-strip">
+                <button type="button" class="toggle-chip" id="donConfigChip" onclick="toggleDoubleOrNothingConfig()">
+                    <span class="chip-dot"></span>
+                    <span>Hausregel „Double or Nothing“ (2× / ÷4)</span>
+                </button>
+            </div>
+
+            <div class="names-section">
+                <div class="names-heading">SPIELERNAMEN</div>
+                <div class="names-grid" id="playerNamesGrid"></div>
+            </div>
+
+            <div class="start-row">
+                <button type="button" class="start-btn" onclick="startHalveItGame()">SPIEL STARTEN →</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Spielbildschirm -->
+    <main id="gameScreen" class="game-wrap" style="display: none;">
+        <section class="status-banner">
+            <div class="banner-top">
+                <span id="gameFormatBanner" class="format-pill">HALVE-IT • CLASSIC • ÷2</span>
+                <span id="activeTurnBanner" class="turn-pill">Am Zug: Spieler 1</span>
+            </div>
+
+            <!-- Stromzähler-Walze für die Rundenziele -->
+            <div class="target-stage">
+                <div class="target-stage-eyebrow" id="targetRoundMeta">RUNDE 1 VON 9</div>
+
+                <div class="drum-viewport" id="targetDrumViewport">
+                    <div class="drum-center-frame" id="drumCenterFrame"></div>
+                    <div class="drum-track" id="targetDrumTrack"></div>
+                </div>
+
+                <div class="target-hero-rule" id="targetHeroRule">Single, Double oder Triple auf 20 zählt</div>
+                <div class="target-don-tag" id="targetDonTag" style="display: none;">⚡ DOUBLE OR NOTHING AKTIV</div>
+
+                <div id="boardActionTitle" class="action-title">Spieler 1 ist am Zug</div>
+                <div id="boardActionSub" class="action-sub">Triff das aktuelle Ziel – bei 0 Treffern in 3 Darts wird halbiert.</div>
+            </div>
+        </section>
+
+        <section class="board-layout">
+            <!-- Linke Spalte: Runden- & Punkte-Tafel -->
+            <div class="matrix-panel">
+                <div class="panel-header-row">
+                    <span class="panel-title">RUNDENTAFEL &amp; PUNKTE</span>
+                    <button type="button" id="donTurnBtn" class="don-turn-btn" onclick="toggleTurnDoubleOrNothing()">
+                        ⚡ DOUBLE OR NOTHING
+                    </button>
+                </div>
+
+                <div class="scoreboard-cards" id="playersScoreCards"></div>
+
+                <div class="rounds-table-wrap">
+                    <table class="rounds-table" id="roundsTable"></table>
+                </div>
+            </div>
+
+            <!-- Rechte Spalte: Aktuelle Aufnahme, Korrektur & Steuerung -->
+            <div class="turn-panel">
+                <div class="turn-header">
+                    <span class="panel-title">AKTUELLE AUFNAHME</span>
+                    <span id="roundTargetBadge" class="target-badge">ZIEL: 20</span>
+                </div>
+
+                <div class="darts-row">
+                    <button type="button" class="dart-slot" id="dartSlot0" onclick="openCorrection(0)">
+                        <span class="dart-idx">DART 1</span>
+                        <span class="dart-val" id="dartVal0">-</span>
+                    </button>
+                    <button type="button" class="dart-slot" id="dartSlot1" onclick="openCorrection(1)">
+                        <span class="dart-idx">DART 2</span>
+                        <span class="dart-val" id="dartVal1">-</span>
+                    </button>
+                    <button type="button" class="dart-slot" id="dartSlot2" onclick="openCorrection(2)">
+                        <span class="dart-idx">DART 3</span>
+                        <span class="dart-val" id="dartVal2">-</span>
+                    </button>
+                </div>
+
+                <div class="turn-summary-box" id="turnSummaryBox">
+                    Rundenpunkte: <strong>0</strong> • Aktueller Stand: <strong>0</strong>
+                </div>
+
+                <div class="controls-bar">
+                    <button type="button" id="undoBtn" class="ctrl-btn" onclick="undoLastAction()">↩ Zurück</button>
+                    <button type="button" class="ctrl-btn primary" onclick="manualAdvanceTurn()">Weiter →</button>
+                </div>
+
+                <div class="help-note">
+                    Tipp: Klicke auf einen Dart-Slot, um einen Wurf vor dem Pfeile-Ziehen zu korrigieren oder nachzutragen.
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Korrektur-Modal -->
+    <div id="corrModal" class="modal-backdrop" onclick="if(event.target===this) closeCorrection()">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 id="corrModalTitle">DART KORRIGIEREN</h3>
+                <button type="button" class="close-btn" onclick="closeCorrection()">✕</button>
+            </div>
+            <div class="corr-num-grid" id="corrNumGrid"></div>
+            <div class="corr-mult-row" id="corrMultRow"></div>
+        </div>
+    </div>
+
+    <!-- Spielende-Modal -->
+    <div id="endModal" class="modal-backdrop">
+        <div class="modal-box end-box">
+            <div class="end-kicker">HALVE-IT BEENDET</div>
+            <h2 id="endWinnerTitle">SIEGER</h2>
+            <p id="endWinnerSub" class="end-sub"></p>
+            <div id="endStandings" class="end-standings"></div>
+            <div class="end-actions">
+                <button type="button" class="start-btn" onclick="restartSameSetup()">Nochmal spielen</button>
+                <button type="button" class="hdr-btn" onclick="location.reload()">Neues Setup</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="halveit.js"></script>
+</body>
+</html>

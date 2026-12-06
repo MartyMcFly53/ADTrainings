@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Power Scoring - Autodarts</title>
     <link rel="stylesheet" href="power.css">
+    <link rel="stylesheet" href="power-fx.css">
 </head>
 <body>
 
@@ -19,24 +20,24 @@
                 Board: Verbindet...
             </div>
             <button id="resetBoardBtn" onclick="resetAutodartsBoard()">
-                🔄 Board Reset
+                Board Reset
             </button>
             <button id="abortGameBtn" onclick="resetPowerSession()">
-                ❌ Training Abbrechen
+                Training Abbrechen
             </button>
             <button id="configIpBtn" onclick="changeBoardIp()">
-                ⚙️ IP
+                IP
             </button>
             <button id="statsPowerBtn" onclick="window.location.href='power-stats.html'">
-                📊 Statistik
+                Statistik
             </button>
-            <button id="a1LinkBtn" onclick="window.location.href='../index.html'">
-    🏠 Startseite
+            <button id="a1LinkBtn" onclick="window.location.href='../../index.html'">
+    Startseite
             </button>
         </div>
 
         <div class="action-bar">
-            <button id="undoBtn" onclick="undoLastThrow()">⌫ Letzten Wurf zurücknehmen</button>
+            <button id="undoBtn" onclick="undoLastThrow()">Letzten Wurf zurücknehmen</button>
         </div>
     </header>
 
@@ -94,7 +95,7 @@
     <!-- Abschluss-Modal nach 10 Aufnahmen -->
     <div id="sessionFinishedModal" class="modal hidden">
         <div class="modal-content modal-wide">
-            <h2>🏆 10 AUFNAHMEN BEENDET!</h2>
+            <h2>10 AUFNAHMEN BEENDET!</h2>
             <p id="modalResultText" class="modal-summary-text"></p>
             <div class="modal-hs-title">TOP 10 BESTENLISTE (POWER SCORING)</div>
             <div id="modalHighscoreList" class="modal-hs-list"></div>
@@ -106,5 +107,6 @@
     </div>
 
     <script src="power.js"></script>
+    <script src="power-fx.js"></script>
 </body>
 </html>
