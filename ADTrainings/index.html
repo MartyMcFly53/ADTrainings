@@ -127,6 +127,7 @@
         .hex { stroke-dasharray: 150; } .module-card:hover .hex { animation: draw2 1s var(--ease); } @keyframes draw2 { from { stroke-dashoffset: 150; } }
         .module-card:hover .wedge { animation: wedge .9s ease-in-out infinite; transform-origin: 50% 100%; } @keyframes wedge { 50% { transform: scale(1.18); filter: brightness(1.3); } }
         .module-card:hover .shirt { animation: shirt .7s ease-in-out; transform-origin: 50% 0; } @keyframes shirt { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+        .module-card:hover .dbl-arc { animation: dblPulse .95s ease-in-out infinite; transform-origin: 50% 50%; } @keyframes dblPulse { 50% { transform: scale(1.12); filter: drop-shadow(0 0 8px #2dd4bf) brightness(1.35); } }
         .killer-card:hover { border-color: #ff5a5a; }
 
         /* ---------- Infos ---------- */
@@ -185,9 +186,9 @@
         <!-- Gruppen-Tabs -->
         <nav class="category-tabs" id="catTabs" aria-label="Spielgruppen">
             <span class="cat-ind" id="catInd"></span>
-            <button type="button" class="cat-tab active" data-cat="multiplayer" onclick="selectCategory('multiplayer')"><span>Multiplayer</span><span class="tab-count">4</span></button>
+            <button type="button" class="cat-tab active" data-cat="multiplayer" onclick="selectCategory('multiplayer')"><span>Multiplayer</span><span class="tab-count">7</span></button>
             <button type="button" class="cat-tab" data-cat="scoring" onclick="selectCategory('scoring')"><span>Scoring &amp; Challenges</span><span class="tab-count">4</span></button>
-            <button type="button" class="cat-tab" data-cat="precision" onclick="selectCategory('precision')"><span>Präzision &amp; Checkout</span><span class="tab-count">5</span></button>
+            <button type="button" class="cat-tab" data-cat="precision" onclick="selectCategory('precision')"><span>Präzision &amp; Checkout</span><span class="tab-count">6</span></button>
             <button type="button" class="cat-tab" data-cat="beta" onclick="selectCategory('beta')"><span>BETA</span><span class="tab-count">1</span></button>
         </nav>
 
@@ -208,6 +209,40 @@
                     <p>121 bis 2001 mit Single, Double In, Double Out &amp; Kombi, Legs/Sets, Bull-Off, Bot (30–100) und Ghost-Bot.</p>
                 </div>
                 <div class="module-action">Match starten <i>→</i></div>
+            </a>
+
+<a href="cricket/cricket.html" class="module-card" data-group="multiplayer" style="--c: #ff5a5a;">
+                <div>
+                    <div class="game-logo-slot"><div class="logo">
+                        <svg class="emb" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#15171c" stroke="#1e4ed8" stroke-width="2.5"/><path class="ring-spin" d="M24 6a18 18 0 0 1 18 18" fill="none" stroke="#ffbe2e" stroke-width="3" stroke-linecap="round"/><path d="M16 16l16 16M32 16L16 32" stroke="#ff3838" stroke-width="2.6" stroke-linecap="round"/></svg>
+                        <div class="wm"><b>CRICKET</b><small>Turnier-Automat</small></div>
+                    </div></div>
+                    <p>Standard Cricket &amp; Cut-Throat im Automaten-Look.</p>
+                </div>
+                <div class="module-action">Cricket starten <i>→</i></div>
+            </a>
+
+            
+            <a href="gotcha/gotcha.html" class="module-card" data-group="multiplayer" style="--c: #e6b44c;">
+                <div>
+                    <div class="game-logo-slot"><div class="logo">
+                        <svg class="emb" viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" fill="none" stroke="#e6b44c" stroke-width="2.4"/><path d="M16 26l6-6 4 4 8-8" fill="none" stroke="#4cd987" stroke-width="2.8" stroke-linecap="round"/><circle cx="34" cy="16" r="3" fill="#ff5c5c"/></svg>
+                        <div class="wm"><b>GOTCHA</b><small>Aufbau &amp; Kill</small></div>
+                    </div></div>
+                    <p>Von 0 hochspielen auf 201, 301 oder 501 – triffst du exakt den Stand eines Gegners, fällt er sofort zurück auf 0.</p>
+                </div>
+                <div class="module-action">Gotcha starten <i>→</i></div>
+            </a>
+            
+            <a href="shanghai/shanghai.html" class="module-card" data-group="multiplayer" style="--c: #e6b44c;">
+                <div>
+                    <div class="game-logo-slot"><div class="logo">
+                        <svg class="emb" viewBox="0 0 48 48"><rect x="6" y="6" width="36" height="36" rx="8" fill="#8e1616" stroke="#ffd97d" stroke-width="2.2"/><text x="24" y="31" text-anchor="middle" font-weight="900" font-size="20" fill="#fff3d6">上海</text></svg>
+                        <div class="wm"><b>SHANGHAI</b><small>Imperial Edition</small></div>
+                    </div></div>
+                    <p>Runden 1–20, Kurzmodus &amp; Bull-Finale – sammle Punkte oder gewinne sofort per Single + Double + Triple.</p>
+                </div>
+                <div class="module-action">Shanghai starten <i>→</i></div>
             </a>
 
             <a href="killer/killer.html" class="module-card killer-card" data-group="multiplayer" style="--c: #ff5a5a;">
@@ -311,6 +346,17 @@
                     <p>Alle Checkouts von 61 bis 100 in maximal 6 Darts spielen. Trainiere präzise 2- und 3-Dart-Finishes.</p>
                 </div>
                 <div class="module-action">Modul starten <i>→</i></div>
+            </a>
+
+            <a href="bob27/bob27.html" class="module-card" data-group="precision" style="--c: #2dd4bf;">
+                <div>
+                    <div class="game-logo-slot"><div class="logo">
+                        <svg class="emb" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#15171c" stroke="#2a2f38" stroke-width="2.5"/><path class="dbl-arc" d="M12.2 7.8A20 20 0 0 1 35.8 7.8" fill="none" stroke="#2dd4bf" stroke-width="4.5" stroke-linecap="round"/><path class="dbl-arc" d="M35.8 40.2A20 20 0 0 1 12.2 40.2" fill="none" stroke="#c92a2a" stroke-width="4.5" stroke-linecap="round"/><text x="24" y="30" text-anchor="middle" font-family="Chakra Petch" font-weight="700" font-size="18" fill="#f4ecdc">27</text></svg>
+                        <div class="wm"><b>BOB&rsquo;S 27</b><small>Double Routine</small></div>
+                    </div></div>
+                    <p>Start mit 27 Punkten durch D1 bis D20 und Bull – Treffer addieren den Doppelwert, Fehlrunden ziehen ihn ab.</p>
+                </div>
+                <div class="module-action">Bob&rsquo;s 27 starten <i>→</i></div>
             </a>
 
             <a href="JDC/jdc.html" class="module-card" data-group="precision" style="--c: #b06cff;">
