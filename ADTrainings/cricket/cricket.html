@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cricket – Turnier Dart Automat</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Cinzel:wght@800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="cricket.css">
+</head>
+<body>
+    <!-- EIGENE AUSWAHL- / SETUP-SEITE AM ANFANG -->
+    <main id="setupScreen" class="setup-screen">
+        <div class="setup-cabinet-card">
+            <div class="setup-top-crest">
+                <img src="../cowtails-logo-vectorize.svg" alt="Cowtails Vereinslogo" class="setup-logo" onerror="this.style.display='none'">
+                <div>
+                    <div class="setup-kicker">TURNIER DART AUTOMAT</div>
+                    <h1>CRICKET SETUP</h1>
+                </div>
+                <a href="../index.html" class="setup-back-btn">← Startseite</a>
+            </div>
+
+            <div class="setup-dd-grid">
+                <div class="dd-field" id="ddPlayers">
+                    <label class="dd-lbl">SPIELERANZAHL</label>
+                    <button type="button" class="dd-trig" onclick="toggleDd('players', event)">
+                        <span id="ddPlayersVal">2 Spieler</span><span>▾</span>
+                    </button>
+                    <div class="dd-pop" id="popPlayers">
+                        <div class="tile-grid cols-3" id="tilesPlayers"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddMode">
+                    <label class="dd-lbl">CRICKET-VARIANTE</label>
+                    <button type="button" class="dd-trig" onclick="toggleDd('mode', event)">
+                        <span id="ddModeVal">Standard Cricket</span><span>▾</span>
+                    </button>
+                    <div class="dd-pop" id="popMode">
+                        <div class="tile-grid cols-1" id="tilesMode"></div>
+                    </div>
+                </div>
+
+                <div class="dd-field" id="ddTargets">
+                    <label class="dd-lbl">ZIELFELDER</label>
+                    <button type="button" class="dd-trig" onclick="toggleDd('targets', event)">
+                        <span id="ddTargetsVal">20–15 + Bull</span><span>▾</span>
+                    </button>
+                    <div class="dd-pop" id="popTargets">
+                        <div class="tile-grid cols-1" id="tilesTargets"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="setup-names-section">
+                <div class="dd-lbl">SPIELERNAMEN (LINKS: 1 &amp; 3 • RECHTS: 2 &amp; 4)</div>
+                <div class="setup-names-grid" id="setupNamesGrid"></div>
+            </div>
+
+            <div class="setup-footer-row">
+                <button type="button" class="start-arcade-btn" onclick="startCricketGame()">AUTOMAT STARTEN ▶</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- BREITES E-DART AUTOMATEN-GEHÄUSE -->
+    <main id="cabinetScreen" class="cabinet-shell" style="display: none;">
+        <!-- OBERES SCOREBOARD IM ORIGINAL-AUFBAU (Links 2 Spieler + Matrix | Mitte Logo + LED | Rechts 2 Spieler + Matrix) -->
+        <header class="cab-header">
+            <!-- LINKE HÄLFTE: Matrix (P1 & P3) + Spieler 1 oben & Spieler 3 unten -->
+            <div class="header-wing left-wing">
+                <div class="matrix-panel">
+                    <div class="matrix-banner">
+                        <span class="stripes">////</span>
+                        <span class="m-word">CRICKET</span>
+                        <span class="stripes">////</span>
+                    </div>
+                    <div class="matrix-col-heads" id="leftMatrixCols"></div>
+                    <div id="leftCricketMatrix" class="matrix-grid"></div>
+                </div>
+
+                <div class="wing-players-stack">
+                    <div class="led-player-unit" id="ledUnit0">
+                        <div class="led-player-tag">
+                            <span class="p-num">1</span>
+                            <span class="p-name" id="ledName0">SPIELER 1</span>
+                        </div>
+                        <div class="seven-seg red" id="ledScore0">0</div>
+                    </div>
+
+                    <div class="led-player-unit" id="ledUnit2">
+                        <div class="led-player-tag">
+                            <span class="p-num">3</span>
+                            <span class="p-name" id="ledName2">-</span>
+                        </div>
+                        <div class="seven-seg red" id="ledScore2">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MITTE: Cowtails Vereinslogo & Gelbe Status-/Runden-LEDs -->
+            <div class="header-center-tower">
+                <div class="logo-plate">
+                    <img src="../cowtails-logo-vectorize.svg" alt="Cowtails Vereinslogo" class="cowtails-header-logo" onerror="this.style.display='none'">
+                </div>
+
+                <div class="led-status-stack">
+                    <div class="led-amber-box">
+                        <span class="round-cycle" id="ledModeTag">STANDARD</span>
+                        <div class="seven-seg amber" id="ledCenterInfo">P1</div>
+                    </div>
+                    <div class="led-amber-box">
+                        <span class="round-cycle">RUNDE</span>
+                        <div class="seven-seg amber sm" id="ledRound">01</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RECHTE HÄLFTE: Spieler 2 oben & Spieler 4 unten + Matrix (P2 & P4) -->
+            <div class="header-wing right-wing">
+                <div class="wing-players-stack">
+                    <div class="led-player-unit" id="ledUnit1">
+                        <div class="led-player-tag">
+                            <span class="p-num">2</span>
+                            <span class="p-name" id="ledName1">SPIELER 2</span>
+                        </div>
+                        <div class="seven-seg red" id="ledScore1">0</div>
+                    </div>
+
+                    <div class="led-player-unit" id="ledUnit3">
+                        <div class="led-player-tag">
+                            <span class="p-num">4</span>
+                            <span class="p-name" id="ledName3">-</span>
+                        </div>
+                        <div class="seven-seg red" id="ledScore3">-</div>
+                    </div>
+                </div>
+
+                <div class="matrix-panel">
+                    <div class="matrix-banner">
+                        <span class="stripes">////</span>
+                        <span class="m-word">CRICKET</span>
+                        <span class="stripes">////</span>
+                    </div>
+                    <div class="matrix-col-heads" id="rightMatrixCols"></div>
+                    <div id="rightCricketMatrix" class="matrix-grid"></div>
+                </div>
+            </div>
+        </header>
+
+        <div id="extraPlayersBar" class="extra-players-bar"></div>
+
+        <!-- MITTELTEIL: Spotlicht & Großes Rot-Blaues E-Dart Automatenboard -->
+        <section class="cab-mid-body">
+            <div class="cabinet-spotlight"></div>
+
+            <div class="board-stage">
+                <svg class="corner-wing tl" viewBox="0 0 60 60"><path d="M4 54V4h50L38 18H18v20z" fill="#1e4ed8"/><path d="M12 46V12h34L35 23H23v12z" fill="#d62828"/></svg>
+                <svg class="corner-wing tr" viewBox="0 0 60 60"><path d="M56 54V4H6l16 14h20v20z" fill="#1e4ed8"/><path d="M48 46V12H14l11 11h12v12z" fill="#d62828"/></svg>
+                <svg class="corner-wing bl" viewBox="0 0 60 60"><path d="M4 6v50h50L38 42H18V22z" fill="#1e4ed8"/><path d="M12 14v34h34L35 37H23V25z" fill="#d62828"/></svg>
+                <svg class="corner-wing br" viewBox="0 0 60 60"><path d="M56 6v50H6l16-14h20V22z" fill="#1e4ed8"/><path d="M48 14v34H14l11-11h12V25z" fill="#d62828"/></svg>
+
+                <div class="board-bezel">
+                    <svg id="cricketBoardSvg" viewBox="-230 -230 460 460" class="cricket-board-svg" aria-label="E-Dart Automaten Board"></svg>
+                </div>
+
+                <div class="turn-readout-strip">
+                    <span id="activeTurnBanner">RUNDE 1 • SPIELER 1 • DART 1 / 3</span>
+                    <span id="boardConnStatus" class="conn-pill off">Board getrennt</span>
+                </div>
+
+                <div class="aufnahme-led-row">
+                    <button type="button" class="led-dart-btn" id="dartSlot0" onclick="openCorrection(0)">
+                        <small>DART 1</small>
+                        <span id="dartVal0">-</span>
+                    </button>
+                    <button type="button" class="led-dart-btn" id="dartSlot1" onclick="openCorrection(1)">
+                        <small>DART 2</small>
+                        <span id="dartVal1">-</span>
+                    </button>
+                    <button type="button" class="led-dart-btn" id="dartSlot2" onclick="openCorrection(2)">
+                        <small>DART 3</small>
+                        <span id="dartVal2">-</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- UNTERER VORBAU: BUTTONS OBEN AUF HÖHE DER STICKER -->
+        <footer class="cab-lower-deck">
+            <div class="top-controls-sticker-bar">
+                <div class="stickers-cluster">
+                    <div class="round-sticker ban" title="Keine Steeldarts">
+                        <span>NO STEEL</span>
+                    </div>
+                    <div class="round-sticker crest">
+                        <img src="../cowtails-logo-vectorize.svg" alt="Cowtails" onerror="this.style.display='none'">
+                    </div>
+                    <div class="round-sticker go" title="Softdarts erlaubt">
+                        <span>SOFT DART</span>
+                    </div>
+                </div>
+
+                <div class="red-buttons-bank">
+                    <button type="button" class="arcade-red-btn" onclick="manualAdvanceTurn()">WEITER</button>
+                    <button type="button" class="arcade-red-btn" id="undoBtn" onclick="undoLastAction()">ZURÜCK</button>
+                    <button type="button" class="arcade-red-btn" id="soundToggleBtn" onclick="toggleSound()">SOUND: AN</button>
+                    <button type="button" class="arcade-red-btn" onclick="resetAutodartsBoard()">RESET</button>
+                    <button type="button" class="arcade-red-btn" onclick="changeBoardIp()">BOARD IP</button>
+                    <button type="button" class="arcade-red-btn" onclick="openSetupScreen()">SETUP</button>
+                    <a href="../index.html" class="arcade-red-btn link-btn">STARTSEITE</a>
+                </div>
+
+                <button type="button" class="big-red-square-btn" title="Spielerwechsel" onclick="manualAdvanceTurn()">
+                    <span>WEITER</span>
+                    <strong>▶▶</strong>
+                </button>
+            </div>
+
+            <div class="tournament-plate">
+                <span class="tournament-sign">TURNIER DART</span>
+            </div>
+
+            <div class="rules-plaque">
+                <div class="plaque-col">
+                    <strong>SPIELANLEITUNG CRICKET</strong>
+                    <p>Zielzahlen 3× treffen zum Schließen (1× = <code>/</code>, 2× = <code>X</code>, 3× = <code>⊗</code>). Ab dem 4. Treffer auf offene Felder gibt es Punkte (Standard: eigene Punkte; Cut-Throat: Punkte auf Gegner). Sounds bei <code>T17</code>, <code>T18</code>, <code>T19</code> &amp; <code>BULL</code>.</p>
+                </div>
+                <div class="plaque-col">
+                    <strong>LETZTE AUFNAHMEN</strong>
+                    <p id="lastMovesLog">Noch keine Aufnahmen geworfen.</p>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Korrektur-Modal -->
+    <div id="corrModal" class="modal-backdrop" onclick="if(event.target===this) closeCorrection()">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 id="corrModalTitle">DART KORRIGIEREN</h3>
+                <button type="button" class="close-btn" onclick="closeCorrection()">✕</button>
+            </div>
+            <div class="corr-num-grid" id="corrNumGrid"></div>
+            <div class="corr-mult-row">
+                <button type="button" class="modal-act-btn" onclick="applyDartCorrection(1)">SINGLE</button>
+                <button type="button" class="modal-act-btn" onclick="applyDartCorrection(2)">DOUBLE</button>
+                <button type="button" class="modal-act-btn" onclick="applyDartCorrection(3)">TRIPLE</button>
+                <button type="button" class="modal-act-btn" onclick="applyDartCorrection(0)">MISS</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sieger-Modal -->
+    <div id="winModal" class="modal-backdrop">
+        <div class="modal-box win-box">
+            <div class="win-tag">MATCH BEENDET</div>
+            <h2 id="winTitle">SIEGER</h2>
+            <p id="winSub" class="win-sub"></p>
+            <div id="winStandings" class="win-standings"></div>
+            <div class="win-btns">
+                <button type="button" class="start-arcade-btn" onclick="startCricketGame()">NEUES MATCH</button>
+                <button type="button" class="modal-act-btn" onclick="closeWinModal()">ANSICHT</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="cricket.js"></script>
+</body>
+</html>
