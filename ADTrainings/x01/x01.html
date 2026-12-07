@@ -199,7 +199,7 @@
             <div class="remaining-score" id="botScore">501</div>
             <div class="checkout-hint" id="botCheckoutHint"></div>
 
-            <!-- Einzelpfeile für BOT / GHOST (nur einmal!) -->
+            <!-- Einzelpfeile für BOT / GHOST -->
             <div class="bot-darts-strip" id="botDartsStrip">
               <span class="bot-dart-pill" id="botDart1">-</span>
               <span class="bot-dart-pill" id="botDart2">-</span>
@@ -282,18 +282,74 @@
     </div>
   </div>
 
-  <!-- Endstatistik-Popup -->
-  <div class="modal-bg" id="endMatchModal">
-    <div class="modal-card">
-      <div class="sec-label" style="text-align: center; color: var(--accent-gold);" id="endMatchSub">SPIEL BEENDET</div>
-      <h2 style="font-family: 'Cinzel', serif; font-size: 28px; margin: 8px 0;" id="endMatchWinner">DU GEWINNST!</h2>
-      <div class="summary-grid" id="endSummaryGrid"></div>
-      <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
-        <a href="x01-stats.html" class="start-btn" style="text-decoration: none; font-size: 14px; padding: 12px 22px;">Zur Statistik</a>
-        <button class="hdr-btn" style="padding: 12px 20px;" onclick="location.reload()">Neues Spiel</button>
+  <!-- POST-MATCH GAMESTATS (erscheint nur nach Spielende, verschwindet bei neuem Spiel) -->
+  <section id="postMatchStatsScreen" class="gamestats-wrapper" style="display: none;">
+    <!-- Kopfzeile mit Spielinfos & Schließen -->
+    <div class="card gs-header-bar">
+      <div class="gs-meta-list" id="gsMetaList"></div>
+      <div class="gs-header-actions">
+        <a href="x01-stats.html" class="hdr-btn">Gesamt-Statistik</a>
+        <button type="button" class="start-btn" style="padding: 10px 22px; font-size: 13px;" onclick="closePostMatchStats()">Neues Spiel</button>
       </div>
     </div>
-  </div>
+
+    <!-- Leg-Umschalter ("Alle Legs", "Leg 1", "Leg 2", ...) -->
+    <div class="gs-leg-tabs" id="gsLegTabs"></div>
+
+    <!-- Hauptbereich: Links Kennzahlen | Rechts Wurfanalyse / Scoring / Punkteverlauf -->
+    <div class="gs-main-grid">
+
+      <!-- Linke Spalte: Kennzahlen-Vergleich & Leg-Aufschlüsselung -->
+      <div class="card gs-left-card">
+        <div class="sec-label" id="gsLeftTitle" style="margin-bottom: 12px; color: var(--accent-gold);">STATISTIKEN FÜR ALLE LEGS</div>
+        <div class="gs-players-head" id="gsPlayersHead"></div>
+        <div class="gs-metrics-table" id="gsMetricsTable"></div>
+        <div id="gsLegBreakdownWrap" style="display: none;"></div>
+      </div>
+
+      <!-- Rechte Spalte: Tabs & Visualisierung -->
+      <div class="card gs-right-card">
+        <div class="gs-right-topbar">
+          <div class="gs-subtabs" id="gsSubTabs">
+            <button type="button" class="gs-subtab active" data-tab="throws" onclick="switchGsRightTab('throws', this)">Wurfanalyse</button>
+            <button type="button" class="gs-subtab" data-tab="scoring" onclick="switchGsRightTab('scoring', this)">Scoring</button>
+            <button type="button" class="gs-subtab" data-tab="progression" onclick="switchGsRightTab('progression', this)">Punkteverlauf</button>
+          </div>
+
+          <div class="gs-view-toggle" id="gsHeatmapModeToggle">
+            <button type="button" class="gs-mode-btn active" data-mode="heatmap" onclick="switchGsHeatmapMode('heatmap', this)">Heatmap</button>
+            <button type="button" class="gs-mode-btn" data-mode="coords" onclick="switchGsHeatmapMode('coords', this)">Koordinaten</button>
+          </div>
+        </div>
+
+        <!-- Tab 1: Wurfanalyse (Heatmap & Koordinaten) -->
+        <div id="gsTabThrows" class="gs-tab-pane">
+          <div class="gs-boards-grid" id="gsBoardsGrid"></div>
+          <div class="gs-board-note" id="gsBoardNote"></div>
+        </div>
+
+        <!-- Tab 2: Scoring-Verteilung -->
+        <div id="gsTabScoring" class="gs-tab-pane" style="display: none;">
+          <div id="gsScoringContent"></div>
+        </div>
+
+        <!-- Tab 3: Punkteverlauf -->
+        <div id="gsTabProgression" class="gs-tab-pane" style="display: none;">
+          <div class="gs-chart-box">
+            <div class="gs-prog-nav" id="gsProgNav" style="display: none;">
+              <button type="button" class="gs-prog-nav-btn" id="gsPrevLegBtn" onclick="stepGsLeg(-1)">‹ Vorheriges Leg</button>
+              <div class="sec-label" id="gsProgressionTitle" style="margin-bottom: 0; text-align: center;">Leg 1</div>
+              <button type="button" class="gs-prog-nav-btn" id="gsNextLegBtn" onclick="stepGsLeg(1)">Nächstes Leg ›</button>
+            </div>
+            <div class="sec-label" id="gsProgressionAllTitle" style="margin-bottom: 8px;">3-DART-AVERAGE PRO LEG IM MATCH</div>
+            <canvas id="gsProgressionCanvas" class="gs-prog-canvas"></canvas>
+            <div class="gs-prog-legend" id="gsProgLegend"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
 
   <script src="x01.js"></script>
 </body>

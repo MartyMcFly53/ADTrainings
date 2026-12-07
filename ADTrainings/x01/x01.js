@@ -3,6 +3,7 @@
 let boardIp = localStorage.getItem("autodarts_ip") || "192.168.2.91";
 const ws = new WebSocket(`ws://${boardIp}:3180/api/events`);
 
+const DARTBOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const START_POINTS_OPTIONS = [121, 170, 201, 301, 501, 701, 901, 1001, 1301, 1501, 1801, 2001];
 const BOT_AVERAGES = [30, 40, 50, 60, 70, 80, 90, 100];
 
@@ -42,6 +43,16 @@ let config = {
 let ghostProfile = null;
 let hideAvgDuringGame = false;
 let userUndoStack = [];
+let completedLegsDetail = [];
+let currentLegRecord = null;
+let matchStartedAt = Date.now();
+
+const gsUiState = {
+    summary: null,
+    selectedLeg: "all",
+    rightTab: "throws",
+    boardMode: "heatmap"
+};
 
 let state = {
     phase: "setup",
@@ -56,6 +67,7 @@ let state = {
 
     activePlayer: "user",
     legStarter: "user",
+    legNumber: 1,
     roundNumber: 1,
 
     userSets: 0,
@@ -125,6 +137,102 @@ function formatNormalDartText(d) {
     if (d.bust) return `${d.rawName} (BUST)`;
     if (!d.validIn) return `${d.rawName} (Kein Double)`;
     return `${d.rawName} (${d.points})`;
+}
+
+function createLegDetailSkeleton(legNum, starter) {
+    return {
+        legNumber: legNum,
+        starter,
+        winner: null,
+        user: {
+            darts: 0,
+            points: 0,
+            first9Darts: 0,
+            first9Points: 0,
+            checkoutAttempts: 0,
+            checkoutHits: 0,
+            highestFinish: 0,
+            count60Plus: 0,
+            count80Plus: 0,
+            count100Plus: 0,
+            count140Plus: 0,
+            count180: 0,
+            won: false,
+            throws: [],
+            turns: []
+        },
+        bot: {
+            darts: 0,
+            points: 0,
+            first9Darts: 0,
+            first9Points: 0,
+            checkoutAttempts: 0,
+            checkoutHits: 0,
+            highestFinish: 0,
+            count60Plus: 0,
+            count80Plus: 0,
+            count100Plus: 0,
+            count140Plus: 0,
+            count180: 0,
+            won: false,
+            throws: [],
+            turns: []
+        }
+    };
+}
+
+function extractDartCoords(dart, parsed) {
+    const rawX = typeof dart.coordsX === "number"
+        ? dart.coordsX
+        : (Array.isArray(dart.coords) && typeof dart.coords[0] === "number" ? dart.coords[0] : null);
+    const rawY = typeof dart.coordsY === "number"
+        ? dart.coordsY
+        : (Array.isArray(dart.coords) && typeof dart.coords[1] === "number" ? dart.coords[1] : null);
+
+    if (rawX !== null && rawY !== null) {
+        return { coordsX: rawX, coordsY: rawY };
+    }
+
+    if (parsed.mult === 0 || parsed.num === 0) {
+        const ang = Math.random() * Math.PI * 2;
+        const r = 1.06 + Math.random() * 0.08;
+        return { coordsX: Math.cos(ang) * r, coordsY: Math.sin(ang) * r };
+    }
+
+    if (parsed.num === 25) {
+        const ang = Math.random() * Math.PI * 2;
+        const r = parsed.mult === 2 ? Math.random() * 0.025 : 0.045 + Math.random() * 0.04;
+        return { coordsX: Math.cos(ang) * r, coordsY: Math.sin(ang) * r };
+    }
+
+    const idx = DARTBOARD_ORDER.indexOf(parsed.num);
+    const deg = idx >= 0 ? 90 - idx * 18 : 90;
+    const rad = ((deg + (Math.random() - 0.5) * 10) * Math.PI) / 180;
+    let r = 0.72;
+    if (parsed.mult === 2) r = 0.968 + (Math.random() - 0.5) * 0.02;
+    else if (parsed.mult === 3) r = 0.598 + (Math.random() - 0.5) * 0.02;
+    else r = Math.random() < 0.5 ? 0.34 + Math.random() * 0.14 : 0.72 + Math.random() * 0.14;
+
+    return { coordsX: Math.cos(rad) * r, coordsY: Math.sin(rad) * r };
+}
+
+function recordLegTurnSummary(who, scored, remainingAfter, totalDarts, wonLeg = false) {
+    if (!currentLegRecord) return;
+    const p = currentLegRecord[who];
+    if (!p) return;
+
+    p.turns.push({
+        scored,
+        remainingAfter,
+        totalDarts,
+        won: Boolean(wonLeg)
+    });
+
+    if (scored >= 60) p.count60Plus += 1;
+    if (scored >= 80) p.count80Plus += 1;
+    if (scored >= 100) p.count100Plus += 1;
+    if (scored >= 140) p.count140Plus += 1;
+    if (scored === 180) p.count180 += 1;
 }
 
 ws.onopen = () => updateBoardBadge("ready", false);
@@ -273,7 +381,10 @@ function pushUndoSnapshot() {
     snapshot.waitingForTakeout = false;
     snapshot.awaitingEndTakeout = false;
     snapshot.pendingEndSummary = null;
-    userUndoStack.push(snapshot);
+    userUndoStack.push({
+        stateSnap: snapshot,
+        legSnap: currentLegRecord ? JSON.parse(JSON.stringify(currentLegRecord)) : null
+    });
     if (userUndoStack.length > 50) userUndoStack.shift();
 }
 
@@ -281,7 +392,11 @@ function undoLastUserThrow() {
     if (state.phase !== "playing") return;
 
     if (userUndoStack.length > 0) {
-        const prev = userUndoStack.pop();
+        const entry = userUndoStack.pop();
+        const prev = entry.stateSnap ? entry.stateSnap : entry;
+        if (entry.legSnap) {
+            currentLegRecord = entry.legSnap;
+        }
         const keepBoardThrowsCount = state.lastBoardThrowsCount;
 
         state = prev;
@@ -302,6 +417,9 @@ function undoLastUserThrow() {
 
     if (state.currentTurnDarts.length > 0) {
         state.currentTurnDarts.pop();
+        if (currentLegRecord && currentLegRecord[state.activePlayer] && currentLegRecord[state.activePlayer].throws.length > 0) {
+            currentLegRecord[state.activePlayer].throws.pop();
+        }
         state.turnBusted = false;
         state.waitingForTakeout = false;
         const scoredSoFar = state.currentTurnDarts.reduce((sum, d) => sum + (d.validIn && !d.bust ? d.points : 0), 0);
@@ -334,6 +452,13 @@ function confirmManualTurnAdvance() {
             applyTurnStatsToUser(turnScored, dartsInTurn, doubleAttemptsInTurn, false);
             state.userLastTurnText = String(turnScored);
             pushChalkRow("user", turnScored, state.userRemaining, state.userLegDarts, false);
+            if (currentLegRecord) {
+                currentLegRecord.user.darts = state.userLegDarts;
+                currentLegRecord.user.points = state.userLegPoints;
+                currentLegRecord.user.first9Darts = state.userFirst9Darts;
+                currentLegRecord.user.first9Points = state.userFirst9Points;
+                recordLegTurnSummary("user", turnScored, state.userRemaining, state.userLegDarts, false);
+            }
         } else {
             state.botTotalPoints += turnScored;
             state.botTotalDarts += dartsInTurn;
@@ -341,6 +466,11 @@ function confirmManualTurnAdvance() {
             state.botLegDarts += dartsInTurn;
             state.botLastTurnText = String(turnScored);
             pushChalkRow("bot", turnScored, state.botRemaining, state.botLegDarts, false);
+            if (currentLegRecord) {
+                currentLegRecord.bot.darts = state.botLegDarts;
+                currentLegRecord.bot.points = state.botLegPoints;
+                recordLegTurnSummary("bot", turnScored, state.botRemaining, state.botLegDarts, false);
+            }
         }
     }
 
@@ -499,7 +629,11 @@ function startX01Match() {
         if (b2) b2.textContent = getPlayerLabel("bot").toUpperCase();
     }
 
+    matchStartedAt = Date.now();
+    completedLegsDetail = [];
+    currentLegRecord = null;
     userUndoStack = [];
+    state.legNumber = 1;
     state.userSets = 0;
     state.botSets = 0;
     state.userLegs = 0;
@@ -517,6 +651,8 @@ function startX01Match() {
     state.lastBoardThrowsCount = 0;
 
     document.getElementById("setupScreen").style.display = "none";
+    const postScreen = document.getElementById("postMatchStatsScreen");
+    if (postScreen) postScreen.style.display = "none";
 
     if (!isSolo && config.bullOff !== "off") {
         startBullOffPhase();
@@ -636,6 +772,8 @@ function beginNewLeg(starter, requireInitialTakeout = false) {
     state.activePlayer = config.opponentType === "solo" ? "user" : starter;
     state.roundNumber = 1;
 
+    currentLegRecord = createLegDetailSkeleton(state.legNumber, state.activePlayer);
+
     const needsDoubleIn = config.inOutMode === "double_in" || config.inOutMode === "double_in_out";
     state.userRemaining = config.startPoints;
     state.botRemaining = config.startPoints;
@@ -740,11 +878,16 @@ function processActiveHumanDart(dart, skipSnapshot = false) {
 
     const who = state.activePlayer;
     const parsed = parseDartData(dart);
+    const coords = extractDartCoords(dart, parsed);
     const needsDoubleOut = config.inOutMode === "double_out" || config.inOutMode === "double_in_out";
 
     const remBefore = who === "user" ? state.userRemaining : state.botRemaining;
     const openedBefore = who === "user" ? state.userOpened : state.botOpened;
     const wasDoubleAttempt = isCheckoutAttemptBeforeDart(remBefore, openedBefore);
+
+    if (wasDoubleAttempt && currentLegRecord && currentLegRecord[who]) {
+        currentLegRecord[who].checkoutAttempts += 1;
+    }
 
     let openedNow = openedBefore;
     let countedPoints = 0;
@@ -773,15 +916,25 @@ function processActiveHumanDart(dart, skipSnapshot = false) {
         else isLegCheckout = true;
     }
 
-    state.currentTurnDarts.push({
+    const dartEntry = {
         rawName: parsed.rawName,
+        segmentName: parsed.rawName,
         num: parsed.num,
+        segmentNumber: parsed.num,
         mult: parsed.mult,
+        multiplier: parsed.mult,
         points: countedPoints,
         validIn,
         bust: isBust,
-        wasDoubleAttempt
-    });
+        wasDoubleAttempt,
+        coordsX: coords.coordsX,
+        coordsY: coords.coordsY
+    };
+
+    state.currentTurnDarts.push(dartEntry);
+    if (currentLegRecord && currentLegRecord[who]) {
+        currentLegRecord[who].throws.push(dartEntry);
+    }
 
     if (isBust) {
         const dartsUsed = state.currentTurnDarts.length;
@@ -798,6 +951,18 @@ function processActiveHumanDart(dart, skipSnapshot = false) {
             state.userTotalDoubleAttempts += doubleAttemptsInTurn;
             state.userLastTurnText = "BUST";
             pushChalkRow("user", "BUST", state.userRemaining, state.userLegDarts, false);
+            if (currentLegRecord) {
+                currentLegRecord.user.darts = state.userLegDarts;
+                currentLegRecord.user.points = state.userLegPoints;
+                currentLegRecord.user.first9Darts = state.userFirst9Darts;
+                currentLegRecord.user.first9Points = state.userFirst9Points;
+                currentLegRecord.user.turns.push({
+                    scored: 0,
+                    remainingAfter: state.userRemaining,
+                    totalDarts: state.userLegDarts,
+                    bust: true
+                });
+            }
         } else {
             state.botRemaining = state.turnStartRemaining;
             state.botOpened = state.turnStartOpened;
@@ -806,6 +971,16 @@ function processActiveHumanDart(dart, skipSnapshot = false) {
             state.botLastTurnText = "BUST";
             state.botLastDartsLabels = [0, 1, 2].map(i => formatNormalDartText(state.currentTurnDarts[i]));
             pushChalkRow("bot", "BUST", state.botRemaining, state.botLegDarts, false);
+            if (currentLegRecord) {
+                currentLegRecord.bot.darts = state.botLegDarts;
+                currentLegRecord.bot.points = state.botLegPoints;
+                currentLegRecord.bot.turns.push({
+                    scored: 0,
+                    remainingAfter: state.botRemaining,
+                    totalDarts: state.botLegDarts,
+                    bust: true
+                });
+            }
         }
 
         state.waitingForTakeout = true;
@@ -836,6 +1011,18 @@ function processActiveHumanDart(dart, skipSnapshot = false) {
             state.userLegCheckoutValue = turnScored;
             if (turnScored > state.userBestCheck) state.userBestCheck = turnScored;
             pushChalkRow("user", turnScored, 0, state.userLegDarts, true);
+            if (currentLegRecord) {
+                currentLegRecord.user.darts = state.userLegDarts;
+                currentLegRecord.user.points = state.userLegPoints;
+                currentLegRecord.user.first9Darts = state.userFirst9Darts;
+                currentLegRecord.user.first9Points = state.userFirst9Points;
+                currentLegRecord.user.checkoutHits += 1;
+                currentLegRecord.user.won = true;
+                if (turnScored > currentLegRecord.user.highestFinish) {
+                    currentLegRecord.user.highestFinish = turnScored;
+                }
+                recordLegTurnSummary("user", turnScored, 0, state.userLegDarts, true);
+            }
         } else {
             state.botTotalPoints += turnScored;
             state.botTotalDarts += dartsInTurn;
@@ -844,6 +1031,16 @@ function processActiveHumanDart(dart, skipSnapshot = false) {
             state.botLastTurnText = `${turnScored} (Check)`;
             state.botLastDartsLabels = [0, 1, 2].map(i => formatNormalDartText(state.currentTurnDarts[i]));
             pushChalkRow("bot", turnScored, 0, state.botLegDarts, true);
+            if (currentLegRecord) {
+                currentLegRecord.bot.darts = state.botLegDarts;
+                currentLegRecord.bot.points = state.botLegPoints;
+                currentLegRecord.bot.checkoutHits += 1;
+                currentLegRecord.bot.won = true;
+                if (turnScored > currentLegRecord.bot.highestFinish) {
+                    currentLegRecord.bot.highestFinish = turnScored;
+                }
+                recordLegTurnSummary("bot", turnScored, 0, state.botLegDarts, true);
+            }
         }
 
         handleLegWon(who);
@@ -858,6 +1055,13 @@ function processActiveHumanDart(dart, skipSnapshot = false) {
             applyTurnStatsToUser(turnScored, 3, doubleAttemptsInTurn, false);
             state.userLastTurnText = String(turnScored);
             pushChalkRow("user", turnScored, state.userRemaining, state.userLegDarts, false);
+            if (currentLegRecord) {
+                currentLegRecord.user.darts = state.userLegDarts;
+                currentLegRecord.user.points = state.userLegPoints;
+                currentLegRecord.user.first9Darts = state.userFirst9Darts;
+                currentLegRecord.user.first9Points = state.userFirst9Points;
+                recordLegTurnSummary("user", turnScored, state.userRemaining, state.userLegDarts, false);
+            }
         } else {
             state.botTotalPoints += turnScored;
             state.botTotalDarts += 3;
@@ -865,6 +1069,11 @@ function processActiveHumanDart(dart, skipSnapshot = false) {
             state.botLegDarts += 3;
             state.botLastTurnText = String(turnScored);
             pushChalkRow("bot", turnScored, state.botRemaining, state.botLegDarts, false);
+            if (currentLegRecord) {
+                currentLegRecord.bot.darts = state.botLegDarts;
+                currentLegRecord.bot.points = state.botLegPoints;
+                recordLegTurnSummary("bot", turnScored, state.botRemaining, state.botLegDarts, false);
+            }
         }
 
         state.waitingForTakeout = true;
@@ -993,6 +1202,10 @@ function applyUserDartCorrection(mult) {
     const newDartObj = { segmentNumber: num, multiplier: mult, name: rawName };
     const oldDartsCount = state.currentTurnDarts.length;
 
+    if (currentLegRecord && currentLegRecord[who] && oldDartsCount > 0) {
+        currentLegRecord[who].throws.splice(-oldDartsCount);
+    }
+
     if (who === "user") {
         const oldScored = state.turnStartRemaining - state.userRemaining;
         const oldDoubles = state.currentTurnDarts.filter(d => d.wasDoubleAttempt).length;
@@ -1009,6 +1222,7 @@ function applyUserDartCorrection(mult) {
             state.userLegDoubleAttempts = Math.max(0, state.userLegDoubleAttempts - oldDoubles);
             state.userTotalDoubleAttempts = Math.max(0, state.userTotalDoubleAttempts - oldDoubles);
             if (state.chalkUserRows.length > 0) state.chalkUserRows.pop();
+            if (currentLegRecord && currentLegRecord.user.turns.length > 0) currentLegRecord.user.turns.pop();
         }
         state.userRemaining = state.turnStartRemaining;
         state.userOpened = state.turnStartOpened;
@@ -1022,6 +1236,7 @@ function applyUserDartCorrection(mult) {
             state.botLegDarts = Math.max(0, state.botLegDarts - oldDartsCount);
             state.botTotalDarts = Math.max(0, state.botTotalDarts - oldDartsCount);
             if (state.chalkBotRows.length > 0) state.chalkBotRows.pop();
+            if (currentLegRecord && currentLegRecord.bot.turns.length > 0) currentLegRecord.bot.turns.pop();
         }
         state.botRemaining = state.turnStartRemaining;
         state.botOpened = state.turnStartOpened;
@@ -1189,6 +1404,18 @@ function executeBotTurn() {
     state.botLastTurnText = busted ? "BUST" : (checkedOut ? `${scored} (Check)` : String(scored));
 
     pushChalkRow("bot", busted ? "BUST" : scored, state.botRemaining, state.botLegDarts, checkedOut);
+    if (currentLegRecord) {
+        currentLegRecord.bot.darts = state.botLegDarts;
+        currentLegRecord.bot.points = state.botLegPoints;
+        if (checkedOut) {
+            currentLegRecord.bot.won = true;
+            currentLegRecord.bot.checkoutHits += 1;
+            if (scored > currentLegRecord.bot.highestFinish) {
+                currentLegRecord.bot.highestFinish = scored;
+            }
+        }
+        recordLegTurnSummary("bot", busted ? 0 : scored, state.botRemaining, state.botLegDarts, checkedOut);
+    }
     updateScoreboardUI();
 
     if (checkedOut) {
@@ -1227,6 +1454,19 @@ function checkMaxRoundsReached() {
 }
 
 function saveCompletedLegRecord(winner, byRoundLimit) {
+    if (currentLegRecord) {
+        currentLegRecord.winner = winner;
+        currentLegRecord.user.darts = state.userLegDarts;
+        currentLegRecord.user.points = state.userLegPoints;
+        currentLegRecord.user.first9Darts = state.userFirst9Darts;
+        currentLegRecord.user.first9Points = state.userFirst9Points;
+        currentLegRecord.user.won = winner === "user" && !byRoundLimit;
+        currentLegRecord.bot.darts = state.botLegDarts;
+        currentLegRecord.bot.points = state.botLegPoints;
+        currentLegRecord.bot.won = winner === "bot" && !byRoundLimit;
+        completedLegsDetail.push(currentLegRecord);
+    }
+
     if (isTwoPlayerMode()) return;
 
     const isSolo = config.opponentType === "solo";
@@ -1297,6 +1537,7 @@ function handleLegWon(winner, byRoundLimit = false) {
         return;
     }
 
+    state.legNumber++;
     state.legStarter = config.opponentType === "solo" ? "user" : (state.legStarter === "user" ? "bot" : "user");
     const winnerLabel = getPlayerLabel(winner);
     const infoText = byRoundLimit ? "Rundenlimit erreicht!" : `${winnerLabel} checkt das Leg!`;
@@ -1307,6 +1548,13 @@ function handleLegWon(winner, byRoundLimit = false) {
     setTimeout(() => {
         beginNewLeg(state.legStarter, needsTakeoutBeforeNextLeg);
     }, 1300);
+}
+
+function formatDurationMs(ms) {
+    const totalSec = Math.max(1, Math.round(ms / 1000));
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
 }
 
 function finalizeMatchAndSave(matchWinner) {
@@ -1326,19 +1574,28 @@ function finalizeMatchAndSave(matchWinner) {
         ? `${state.userLegs} Leg(s) gespielt`
         : (config.matchMode === "sets" ? `${state.userSets}:${state.botSets} Sets` : `${state.userLegs}:${state.botLegs} Legs`);
 
+    const nowTs = Date.now();
     const entry = {
-        timestamp: Date.now(),
-        date: new Date().toLocaleString("de-DE"),
+        timestamp: nowTs,
+        date: new Date(nowTs).toLocaleString("de-DE"),
+        durationFormatted: formatDurationMs(nowTs - matchStartedAt),
         startPoints: config.startPoints,
         inOutMode: config.inOutMode,
+        matchMode: config.matchMode,
+        targetLegs: config.targetLegs,
+        targetSets: config.targetSets,
         isSolo,
         isTwoPlayer: isTwoPlayerMode(),
-        p1Name: config.p1Name,
-        p2Name: config.p2Name,
+        p1Name: isTwoPlayerMode() ? config.p1Name : "DU",
+        p2Name: getPlayerLabel("bot"),
         opponent: opponentName,
         won: isSolo ? null : (matchWinner === "user"),
         winnerWho: matchWinner,
         resultText: scoreLine,
+        legsWonUser: state.userLegs,
+        legsWonBot: state.botLegs,
+        setsWonUser: state.userSets,
+        setsWonBot: state.botSets,
         userAvg,
         botAvg,
         checkoutPct,
@@ -1347,7 +1604,8 @@ function finalizeMatchAndSave(matchWinner) {
         bestCheckout: state.userBestCheck,
         count180: state.userCount180,
         count140Plus: state.userCount140Plus,
-        count100Plus: state.userCount100Plus
+        count100Plus: state.userCount100Plus,
+        legsDetail: completedLegsDetail
     };
 
     if (!isTwoPlayerMode()) {
@@ -1371,46 +1629,728 @@ function finalizeMatchAndSave(matchWinner) {
 }
 
 function showEndMatchModal(entry) {
-    document.getElementById("endMatchSub").textContent = `${entry.startPoints} • ${entry.opponent.toUpperCase()} (${entry.resultText})`;
-    const titleEl = document.getElementById("endMatchWinner");
+    const postScreen = document.getElementById("postMatchStatsScreen");
+    if (!postScreen) return;
 
-    if (entry.isSolo) {
-        titleEl.textContent = "SOLO-SESSION BEENDET!";
-        titleEl.style.color = "#8ec5ff";
-    } else if (entry.isTwoPlayer) {
-        const winName = entry.winnerWho === "user" ? entry.p1Name : entry.p2Name;
-        titleEl.textContent = `${winName.toUpperCase()} GEWINNT!`;
-        titleEl.style.color = "var(--accent-green-bright)";
-    } else {
-        titleEl.textContent = entry.won ? "DU GEWINNST DAS MATCH!" : "BOT GEWINNT DAS MATCH";
-        titleEl.style.color = entry.won ? "var(--accent-green-bright)" : "#ff8585";
+    document.getElementById("matchInterface").style.display = "none";
+    document.getElementById("bullOffScreen").style.display = "none";
+    document.getElementById("setupScreen").style.display = "none";
+    postScreen.style.display = "block";
+
+    gsUiState.summary = entry;
+    gsUiState.selectedLeg = "all";
+    gsUiState.rightTab = "throws";
+    gsUiState.boardMode = "heatmap";
+
+    const legText = entry.matchMode === "sets"
+        ? `First to ${entry.targetSets} Sets`
+        : entry.targetLegs === 1
+            ? "1 Leg"
+            : `First to ${entry.targetLegs} Legs`;
+    const outText = (entry.inOutMode === "double_out" || entry.inOutMode === "double_in_out") ? "D-Out" : "S-Out";
+
+    const metaList = document.getElementById("gsMetaList");
+    if (metaList) {
+        metaList.innerHTML = `
+            <div class="gs-meta-item"><span>Modus</span><strong>${entry.startPoints} • ${legText} • ${outText}</strong></div>
+            <div class="gs-meta-item"><span>Datum</span><strong>${entry.date}</strong></div>
+            <div class="gs-meta-item"><span>Dauer</span><strong>${entry.durationFormatted || "-"}</strong></div>
+            <div class="gs-meta-item"><span>Ergebnis</span><strong>${entry.resultText}</strong></div>
+        `;
     }
 
-    const leftTitle = entry.isTwoPlayer ? `${entry.p1Name.toUpperCase()} AVG` : "DEIN 3-DART-AVG";
-    const rightTitle = entry.isTwoPlayer ? `${entry.p2Name.toUpperCase()} AVG` : "CHECKOUT-QUOTE";
-    const rightValue = entry.isTwoPlayer ? `${entry.botAvg.toFixed(1)}` : `${entry.checkoutPct.toFixed(1)}%`;
+    const legTabsEl = document.getElementById("gsLegTabs");
+    if (legTabsEl) {
+        const legs = entry.legsDetail || [];
+        let html = `<button type="button" class="gs-leg-tab active" onclick="selectGsLeg('all', this)">Alle Legs</button>`;
+        legs.forEach((l, idx) => {
+            html += `<button type="button" class="gs-leg-tab" onclick="selectGsLeg(${idx}, this)">Leg ${l.legNumber || idx + 1}</button>`;
+        });
+        legTabsEl.innerHTML = html;
+    }
 
-    document.getElementById("endSummaryGrid").innerHTML = `
-        <div class="summary-box">
-            <div class="sec-label" style="text-align:center;">${leftTitle}</div>
-            <div style="font-size:24px; font-weight:700; color:var(--accent-gold);">${entry.userAvg.toFixed(1)}</div>
-        </div>
-        <div class="summary-box">
-            <div class="sec-label" style="text-align:center;">${rightTitle}</div>
-            <div style="font-size:24px; font-weight:700; color:var(--accent-green-bright);">${rightValue}</div>
-        </div>
-        <div class="summary-box">
-            <div class="sec-label" style="text-align:center;">100+ / 140+ / 180ER</div>
-            <div style="font-size:19px; font-weight:700;">${entry.count100Plus} / ${entry.count140Plus} / ${entry.count180}</div>
-        </div>
-        <div class="summary-box">
-            <div class="sec-label" style="text-align:center;">HÖCHSTER CHECK</div>
-            <div style="font-size:20px; font-weight:700;">${entry.bestCheckout || "-"}</div>
+    document.querySelectorAll("#gsSubTabs .gs-subtab").forEach((b, idx) => b.classList.toggle("active", idx === 0));
+    document.querySelectorAll("#gsHeatmapModeToggle .gs-mode-btn").forEach((b, idx) => b.classList.toggle("active", idx === 0));
+    document.getElementById("gsHeatmapModeToggle").style.display = "flex";
+    document.getElementById("gsTabThrows").style.display = "block";
+    document.getElementById("gsTabScoring").style.display = "none";
+    document.getElementById("gsTabProgression").style.display = "none";
+
+    renderPostMatchStatsView();
+}
+
+function closePostMatchStats() {
+    state.phase = "setup";
+    const postScreen = document.getElementById("postMatchStatsScreen");
+    if (postScreen) postScreen.style.display = "none";
+    document.getElementById("matchInterface").style.display = "none";
+    document.getElementById("bullOffScreen").style.display = "none";
+    document.getElementById("setupScreen").style.display = "block";
+}
+
+function selectGsLeg(legSelector, btnEl) {
+    gsUiState.selectedLeg = legSelector;
+    document.querySelectorAll(".gs-leg-tab").forEach(b => b.classList.remove("active"));
+    if (btnEl) btnEl.classList.add("active");
+    renderPostMatchStatsView();
+}
+
+function stepGsLeg(delta) {
+    const entry = gsUiState.summary;
+    const legs = (entry && entry.legsDetail) || [];
+    if (legs.length === 0) return;
+
+    const currentIdx = gsUiState.selectedLeg === "all" ? 0 : Number(gsUiState.selectedLeg);
+    const nextIdx = Math.max(0, Math.min(legs.length - 1, currentIdx + delta));
+    if (nextIdx === currentIdx && gsUiState.selectedLeg !== "all") return;
+
+    gsUiState.selectedLeg = nextIdx;
+    document.querySelectorAll(".gs-leg-tab").forEach((btn, idx) => {
+        btn.classList.toggle("active", idx === nextIdx + 1);
+    });
+    renderPostMatchStatsView();
+}
+
+function switchGsRightTab(tabName, btnEl) {
+    gsUiState.rightTab = tabName;
+    document.querySelectorAll("#gsSubTabs .gs-subtab").forEach(b => b.classList.remove("active"));
+    if (btnEl) btnEl.classList.add("active");
+
+    const modeToggle = document.getElementById("gsHeatmapModeToggle");
+    if (modeToggle) modeToggle.style.display = tabName === "throws" ? "flex" : "none";
+
+    document.getElementById("gsTabThrows").style.display = tabName === "throws" ? "block" : "none";
+    document.getElementById("gsTabScoring").style.display = tabName === "scoring" ? "block" : "none";
+    document.getElementById("gsTabProgression").style.display = tabName === "progression" ? "block" : "none";
+
+    renderPostMatchStatsView();
+}
+
+function switchGsHeatmapMode(mode, btnEl) {
+    gsUiState.boardMode = mode;
+    document.querySelectorAll("#gsHeatmapModeToggle .gs-mode-btn").forEach(b => b.classList.remove("active"));
+    if (btnEl) btnEl.classList.add("active");
+    renderPostMatchStatsView();
+}
+
+function aggregatePlayerFromLegs(legs, playerKey) {
+    let legsWon = 0;
+    let darts = 0;
+    let points = 0;
+    let first9Darts = 0;
+    let first9Points = 0;
+    let checkoutAttempts = 0;
+    let checkoutHits = 0;
+    let highestFinish = 0;
+    let bestLegDarts = null;
+    let count60Plus = 0;
+    let count80Plus = 0;
+    let count100Plus = 0;
+    let count140Plus = 0;
+    let count180 = 0;
+    const allThrows = [];
+
+    legs.forEach(leg => {
+        const p = leg[playerKey];
+        if (!p) return;
+        if (p.won) {
+            legsWon += 1;
+            if (bestLegDarts === null || p.darts < bestLegDarts) bestLegDarts = p.darts;
+        }
+        darts += p.darts || 0;
+        points += p.points || 0;
+        first9Darts += p.first9Darts || 0;
+        first9Points += p.first9Points || 0;
+        checkoutAttempts += p.checkoutAttempts || 0;
+        checkoutHits += p.checkoutHits || 0;
+        if ((p.highestFinish || 0) > highestFinish) highestFinish = p.highestFinish;
+        count60Plus += p.count60Plus || 0;
+        count80Plus += p.count80Plus || 0;
+        count100Plus += p.count100Plus || 0;
+        count140Plus += p.count140Plus || 0;
+        count180 += p.count180 || 0;
+        if (Array.isArray(p.throws)) allThrows.push(...p.throws);
+    });
+
+    const avg = darts > 0 ? ((points / darts) * 3).toFixed(2) : "0.00";
+    const first9Avg = first9Darts > 0 ? ((first9Points / first9Darts) * 3).toFixed(2) : "0.00";
+    const checkoutPct = checkoutAttempts > 0 ? `${((checkoutHits / checkoutAttempts) * 100).toFixed(2)}%` : "0%";
+
+    return {
+        legsWon,
+        darts,
+        points,
+        avg,
+        first9Avg,
+        checkoutPct,
+        checkoutRateStr: `${checkoutHits} / ${checkoutAttempts}`,
+        highestFinish,
+        bestLegDarts,
+        count60Plus,
+        count80Plus,
+        count100Plus,
+        count140Plus,
+        count180,
+        throws: allThrows
+    };
+}
+
+function renderGsLegBreakdown(entry, leg) {
+    const wrap = document.getElementById("gsLegBreakdownWrap");
+    if (!wrap) return;
+
+    if (!leg) {
+        wrap.style.display = "none";
+        wrap.innerHTML = "";
+        return;
+    }
+
+    wrap.style.display = "block";
+    const uTurns = leg.user && Array.isArray(leg.user.turns) ? leg.user.turns : [];
+    const bTurns = leg.bot && Array.isArray(leg.bot.turns) ? leg.bot.turns : [];
+    const maxTurns = Math.max(uTurns.length, bTurns.length);
+
+    let html = `<div class="gs-breakdown-box"><div class="gs-breakdown-title">Leg-Aufschlüsselung</div>`;
+
+    html += `
+        <div class="gs-bd-row">
+            <div class="gs-bd-side p1">
+                <span>${leg.starter === "user" ? `<span class="gs-starter-pill">Starter</span>` : ""}</span>
+                <span class="gs-bd-rem">${entry.startPoints}</span>
+            </div>
+            <div class="gs-bd-round">0</div>
+            <div class="gs-bd-side p2">
+                <span class="gs-bd-rem">${entry.isSolo ? "" : entry.startPoints}</span>
+                <span>${!entry.isSolo && leg.starter === "bot" ? `<span class="gs-starter-pill">Starter</span>` : ""}</span>
+            </div>
         </div>
     `;
 
-    document.getElementById("endMatchModal").classList.add("open");
+    for (let i = 0; i < maxTurns; i++) {
+        const ut = uTurns[i];
+        const bt = bTurns[i];
+
+        const uPtsHtml = ut ? `<span class="gs-bd-pts">${ut.scored}</span>` : `<span></span>`;
+        const uRemHtml = ut ? `<span class="gs-bd-rem">${ut.remainingAfter}</span>` : `<span></span>`;
+        const bPtsHtml = (!entry.isSolo && bt) ? `<span class="gs-bd-pts">${bt.scored}</span>` : `<span></span>`;
+        const bRemHtml = (!entry.isSolo && bt) ? `<span class="gs-bd-rem">${bt.remainingAfter}</span>` : `<span></span>`;
+
+        html += `
+            <div class="gs-bd-row">
+                <div class="gs-bd-side p1">${uPtsHtml}${uRemHtml}</div>
+                <div class="gs-bd-round">${i + 1}</div>
+                <div class="gs-bd-side p2">${bRemHtml}${bPtsHtml}</div>
+            </div>
+        `;
+    }
+
+    html += `</div>`;
+    wrap.innerHTML = html;
 }
+
+function renderPostMatchStatsView() {
+    const entry = gsUiState.summary;
+    if (!entry) return;
+
+    const allLegs = entry.legsDetail || [];
+    const isSingleLeg = gsUiState.selectedLeg !== "all" && Boolean(allLegs[gsUiState.selectedLeg]);
+    const activeLegs = isSingleLeg ? [allLegs[gsUiState.selectedLeg]] : allLegs;
+
+    document.getElementById("gsLeftTitle").textContent = isSingleLeg
+        ? `STATISTIKEN FÜR LEG ${Number(gsUiState.selectedLeg) + 1}`
+        : "STATISTIKEN FÜR ALLE LEGS";
+
+    const p1 = aggregatePlayerFromLegs(activeLegs, "user");
+    const p2 = entry.isSolo ? null : aggregatePlayerFromLegs(activeLegs, "bot");
+
+    const headEl = document.getElementById("gsPlayersHead");
+    const tableEl = document.getElementById("gsMetricsTable");
+
+    if (entry.isSolo) {
+        headEl.className = "gs-players-head solo-head";
+        headEl.innerHTML = `
+            <div class="gs-p-badge p1">${entry.p1Name}</div>
+            <div class="gs-m-label">KENNZAHL</div>
+        `;
+    } else {
+        headEl.className = "gs-players-head";
+        headEl.innerHTML = `
+            <div class="gs-p-badge p1">${entry.p1Name}</div>
+            <div class="gs-m-label">VS</div>
+            <div class="gs-p-badge p2">${entry.p2Name}</div>
+        `;
+    }
+
+    const rows = [
+        { label: "Legs gewonnen", v1: p1.legsWon, v2: p2 ? p2.legsWon : "-" },
+        { label: "Schnitt", v1: p1.avg, v2: p2 ? p2.avg : "-" },
+        { label: "Erster-9-AVG", v1: p1.first9Avg, v2: p2 ? p2.first9Avg : "-" },
+        { label: "Checkout", v1: p1.checkoutPct, v2: p2 ? p2.checkoutPct : "-" },
+        { label: "Checkout-Rate", v1: p1.checkoutRateStr, v2: p2 ? p2.checkoutRateStr : "-" },
+        { label: "Höchstes Finish", v1: p1.highestFinish, v2: p2 ? p2.highestFinish : "-" },
+        { label: "Würfe", v1: p1.darts, v2: p2 ? p2.darts : "-" },
+        { label: "Bestes Leg", v1: p1.bestLegDarts ?? "-", v2: p2 ? (p2.bestLegDarts ?? "-") : "-" },
+        { label: "60+", v1: p1.count60Plus, v2: p2 ? p2.count60Plus : "-" },
+        { label: "80+", v1: p1.count80Plus, v2: p2 ? p2.count80Plus : "-" },
+        { label: "100+", v1: p1.count100Plus, v2: p2 ? p2.count100Plus : "-" },
+        { label: "140+", v1: p1.count140Plus, v2: p2 ? p2.count140Plus : "-" },
+        { label: "180", v1: p1.count180, v2: p2 ? p2.count180 : "-" }
+    ];
+
+    tableEl.innerHTML = rows.map(r => {
+        if (entry.isSolo) {
+            return `
+                <div class="gs-metric-row solo-row">
+                    <div class="gs-m-val p1">${r.v1}</div>
+                    <div class="gs-m-label">${r.label}</div>
+                </div>
+            `;
+        }
+        return `
+            <div class="gs-metric-row">
+                <div class="gs-m-val p1">${r.v1}</div>
+                <div class="gs-m-label">${r.label}</div>
+                <div class="gs-m-val p2">${r.v2}</div>
+            </div>
+        `;
+    }).join("");
+
+    renderGsLegBreakdown(entry, isSingleLeg ? activeLegs[0] : null);
+
+    if (gsUiState.rightTab === "throws") {
+        renderGsThrowsAnalysis(entry, p1, p2);
+    } else if (gsUiState.rightTab === "scoring") {
+        renderGsScoringTab(entry, p1, p2);
+    } else if (gsUiState.rightTab === "progression") {
+        renderGsProgressionTab(entry, allLegs, activeLegs);
+    }
+}
+
+function renderGsThrowsAnalysis(entry, p1, p2) {
+    const gridEl = document.getElementById("gsBoardsGrid");
+    if (!gridEl) return;
+
+    if (entry.isSolo) {
+        gridEl.className = "gs-boards-grid solo-boards";
+        gridEl.innerHTML = `
+            <div class="gs-board-col">
+                <div class="gs-board-player-title p1">${entry.p1Name}</div>
+                <canvas id="gsBoardCanvas1" class="gs-board-canvas"></canvas>
+            </div>
+        `;
+        drawDartboardWithData("gsBoardCanvas1", p1.throws, gsUiState.boardMode, "#e0a82e");
+    } else {
+        gridEl.className = "gs-boards-grid";
+        gridEl.innerHTML = `
+            <div class="gs-board-col">
+                <div class="gs-board-player-title p1">${entry.p1Name}</div>
+                <canvas id="gsBoardCanvas1" class="gs-board-canvas"></canvas>
+            </div>
+            <div class="gs-board-col">
+                <div class="gs-board-player-title p2">${entry.p2Name}</div>
+                <canvas id="gsBoardCanvas2" class="gs-board-canvas"></canvas>
+            </div>
+        `;
+        drawDartboardWithData("gsBoardCanvas1", p1.throws, gsUiState.boardMode, "#e0a82e");
+        drawDartboardWithData("gsBoardCanvas2", p2.throws, gsUiState.boardMode, "#60a5fa");
+    }
+
+    const noteEl = document.getElementById("gsBoardNote");
+    if (noteEl) {
+        const modeLabel = gsUiState.boardMode === "heatmap" ? "Wärmekarte" : "Einzelne Trefferpunkte";
+        noteEl.textContent = `${p1.throws.length} erfasste Wurf-Koordinaten vom Autodarts-Board (${modeLabel})`;
+    }
+}
+
+function drawDartboardWithData(canvasId, throwsArr, mode, pointColor) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const size = Math.max(200, Math.round(rect.width || 360));
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const doubleOuterR = size * 0.375;
+    const doubleInnerR = doubleOuterR * (160 / 170);
+    const tripleOuterR = doubleOuterR * (107 / 170);
+    const tripleInnerR = doubleOuterR * (97 / 170);
+    const singleBullR = doubleOuterR * (16 / 170);
+    const bullseyeR = doubleOuterR * (6.35 / 170);
+    const numberRingR = size * 0.442;
+
+    ctx.fillStyle = "#121518";
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.485, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let i = 0; i < 20; i++) {
+        const startAng = ((i * 18 - 99) * Math.PI) / 180;
+        const endAng = ((i * 18 - 81) * Math.PI) / 180;
+        const isEven = i % 2 === 0;
+
+        ctx.fillStyle = isEven ? "#181c20" : "#24292f";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, doubleInnerR, startAng, endAng);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = isEven ? "rgba(201, 42, 42, 0.55)" : "rgba(30, 130, 76, 0.55)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, doubleOuterR, startAng, endAng);
+        ctx.arc(cx, cy, doubleInnerR, endAng, startAng, true);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = isEven ? "rgba(201, 42, 42, 0.55)" : "rgba(30, 130, 76, 0.55)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, tripleOuterR, startAng, endAng);
+        ctx.arc(cx, cy, tripleInnerR, endAng, startAng, true);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(244, 236, 220, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(startAng) * singleBullR, cy + Math.sin(startAng) * singleBullR);
+        ctx.lineTo(cx + Math.cos(startAng) * doubleOuterR, cy + Math.sin(startAng) * doubleOuterR);
+        ctx.stroke();
+
+        const midAng = ((i * 18 - 90) * Math.PI) / 180;
+        ctx.fillStyle = "#a89f8e";
+        ctx.font = "700 12px 'Chakra Petch', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(DARTBOARD_ORDER[i]), cx + Math.cos(midAng) * numberRingR, cy + Math.sin(midAng) * numberRingR);
+    }
+
+    [doubleOuterR, doubleInnerR, tripleOuterR, tripleInnerR, singleBullR].forEach(r => {
+        ctx.strokeStyle = "rgba(244, 236, 220, 0.22)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+    });
+
+    ctx.fillStyle = "rgba(30, 130, 76, 0.72)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, singleBullR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(201, 42, 42, 0.85)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, bullseyeR, 0, Math.PI * 2);
+    ctx.fill();
+
+    const validPoints = throwsArr.filter(t => typeof t.coordsX === "number" && typeof t.coordsY === "number");
+    if (validPoints.length === 0) return;
+
+    if (mode === "heatmap") {
+        const pxSize = Math.round(size * dpr);
+        const heatCanvas = document.createElement("canvas");
+        heatCanvas.width = pxSize;
+        heatCanvas.height = pxSize;
+        const hCtx = heatCanvas.getContext("2d");
+
+        validPoints.forEach(pt => {
+            const px = (cx + pt.coordsX * doubleOuterR) * dpr;
+            const py = (cy - pt.coordsY * doubleOuterR) * dpr;
+            const radius = 18 * dpr;
+            const grad = hCtx.createRadialGradient(px, py, 1, px, py, radius);
+            grad.addColorStop(0, "rgba(0, 0, 0, 0.36)");
+            grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+            hCtx.fillStyle = grad;
+            hCtx.beginPath();
+            hCtx.arc(px, py, radius, 0, Math.PI * 2);
+            hCtx.fill();
+        });
+
+        const imgData = hCtx.getImageData(0, 0, pxSize, pxSize);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
+            const alpha = data[i + 3];
+            if (alpha > 8) {
+                const norm = Math.min(1, alpha / 190);
+                let r = 0, g = 0, b = 0;
+                if (norm < 0.45) {
+                    const t = norm / 0.45;
+                    r = Math.round(40 + t * 200);
+                    g = Math.round(190 + t * 50);
+                    b = Math.round(90 * (1 - t));
+                } else {
+                    const t = (norm - 0.45) / 0.55;
+                    r = 245;
+                    g = Math.round(230 * (1 - t));
+                    b = 15;
+                }
+                data[i] = r;
+                data[i + 1] = g;
+                data[i + 2] = b;
+                data[i + 3] = Math.min(215, Math.round(norm * 225));
+            }
+        }
+        hCtx.putImageData(imgData, 0, 0);
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(heatCanvas, 0, 0);
+        ctx.restore();
+    } else {
+        validPoints.forEach(pt => {
+            const px = cx + pt.coordsX * doubleOuterR;
+            const py = cy - pt.coordsY * doubleOuterR;
+
+            ctx.fillStyle = pointColor;
+            ctx.beginPath();
+            ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#0b0d0f";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        });
+    }
+}
+
+function renderGsScoringTab(entry, p1, p2) {
+    const container = document.getElementById("gsScoringContent");
+    if (!container) return;
+
+    const categories = [
+        { label: "60+", v1: p1.count60Plus, v2: p2 ? p2.count60Plus : 0 },
+        { label: "80+", v1: p1.count80Plus, v2: p2 ? p2.count80Plus : 0 },
+        { label: "100+", v1: p1.count100Plus, v2: p2 ? p2.count100Plus : 0 },
+        { label: "140+", v1: p1.count140Plus, v2: p2 ? p2.count140Plus : 0 },
+        { label: "180", v1: p1.count180, v2: p2 ? p2.count180 : 0 }
+    ];
+
+    const maxVal = Math.max(1, ...categories.map(c => Math.max(c.v1, c.v2)));
+
+    container.innerHTML = categories.map(cat => {
+        const w1 = Math.round((cat.v1 / maxVal) * 100);
+        const w2 = Math.round((cat.v2 / maxVal) * 100);
+
+        if (entry.isSolo) {
+            return `
+                <div class="gs-score-bar-item">
+                    <div class="gs-score-bar-head">
+                        <span>${cat.label}</span>
+                        <span>${cat.v1}x</span>
+                    </div>
+                    <div class="gs-score-track">
+                        <div class="gs-score-fill p1" style="width:${w1}%"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        return `
+            <div class="gs-score-bar-item">
+                <div class="gs-score-bar-head">
+                    <span>${entry.p1Name}: ${cat.v1}</span>
+                    <span>${cat.label}</span>
+                    <span>${entry.p2Name}: ${cat.v2}</span>
+                </div>
+                <div class="gs-score-track-dual">
+                    <div class="gs-score-fill p1" style="width:${w1}%"></div>
+                    <div class="gs-score-fill p2" style="width:${w2}%"></div>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function renderGsProgressionTab(entry, allLegs, activeLegs) {
+    const canvas = document.getElementById("gsProgressionCanvas");
+    const navEl = document.getElementById("gsProgNav");
+    const allTitleEl = document.getElementById("gsProgressionAllTitle");
+    const titleEl = document.getElementById("gsProgressionTitle");
+    const legendEl = document.getElementById("gsProgLegend");
+    if (!canvas) return;
+
+    const isSingleLeg = gsUiState.selectedLeg !== "all" && activeLegs.length === 1;
+
+    if (isSingleLeg) {
+        const legIdx = Number(gsUiState.selectedLeg);
+        if (navEl) navEl.style.display = "flex";
+        if (allTitleEl) allTitleEl.style.display = "none";
+        if (titleEl) titleEl.textContent = `Leg ${legIdx + 1}`;
+        const prevBtn = document.getElementById("gsPrevLegBtn");
+        const nextBtn = document.getElementById("gsNextLegBtn");
+        if (prevBtn) prevBtn.disabled = legIdx <= 0;
+        if (nextBtn) nextBtn.disabled = legIdx >= allLegs.length - 1;
+    } else {
+        if (navEl) navEl.style.display = "none";
+        if (allTitleEl) {
+            allTitleEl.style.display = "block";
+            allTitleEl.textContent = "3-DART-AVERAGE PRO LEG IM MATCH";
+        }
+    }
+
+    if (legendEl) {
+        legendEl.innerHTML = entry.isSolo
+            ? `<span><i class="gs-leg-dot" style="background:#e0a82e;"></i>${entry.p1Name}</span>`
+            : `<span><i class="gs-leg-dot" style="background:#4cd987;"></i>${entry.p1Name}</span><span><i class="gs-leg-dot" style="background:#ff7b7b;"></i>${entry.p2Name}</span>`;
+    }
+
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(300, rect.width || 640);
+    const height = 280;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const padL = 46, padR = 24, padT = 18, padB = 38;
+    const plotW = width - padL - padR;
+    const plotH = height - padT - padB;
+
+    if (isSingleLeg) {
+        const leg = activeLegs[0];
+        const pts1 = [{ darts: 0, rem: entry.startPoints }];
+        (leg.user.turns || []).forEach(t => {
+            pts1.push({ darts: t.totalDarts, rem: t.remainingAfter });
+        });
+
+        const pts2 = [{ darts: 0, rem: entry.startPoints }];
+        if (!entry.isSolo) {
+            (leg.bot.turns || []).forEach(t => {
+                pts2.push({ darts: t.totalDarts, rem: t.remainingAfter });
+            });
+        }
+
+        const maxDarts = Math.max(3, ...pts1.map(p => p.darts), ...(entry.isSolo ? [0] : pts2.map(p => p.darts)));
+        const yMax = entry.startPoints;
+
+        ctx.font = "700 11px 'Chakra Petch', sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i <= 4; i++) {
+            const val = (yMax * i) / 4;
+            const y = padT + plotH - (val / yMax) * plotH;
+            ctx.strokeStyle = "rgba(244, 236, 220, 0.12)";
+            ctx.beginPath();
+            ctx.moveTo(padL, y);
+            ctx.lineTo(padL + plotW, y);
+            ctx.stroke();
+
+            ctx.fillStyle = "#a89f8e";
+            ctx.fillText(String(Math.round(val)), padL - 8, y);
+        }
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (let d = 0; d <= maxDarts; d += 3) {
+            const x = padL + (d / maxDarts) * plotW;
+            ctx.fillStyle = "#a89f8e";
+            ctx.fillText(String(d), x, padT + plotH + 8);
+        }
+        ctx.fillStyle = "#a89f8e";
+        ctx.fillText("Würfe", padL + plotW / 2, padT + plotH + 24);
+
+        function drawDartSeries(arr, color) {
+            if (arr.length === 0) return;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            arr.forEach((pt, idx) => {
+                const x = padL + (pt.darts / maxDarts) * plotW;
+                const y = padT + plotH - (pt.rem / yMax) * plotH;
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            arr.forEach(pt => {
+                const x = padL + (pt.darts / maxDarts) * plotW;
+                const y = padT + plotH - (pt.rem / yMax) * plotH;
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(x, y, 3.8, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        drawDartSeries(pts1, "#4cd987");
+        if (!entry.isSolo) drawDartSeries(pts2, "#ff7b7b");
+        return;
+    }
+
+    const series1 = activeLegs.map(l => (l.user.darts > 0 ? Number(((l.user.points / l.user.darts) * 3).toFixed(1)) : 0));
+    const series2 = entry.isSolo ? [] : activeLegs.map(l => (l.bot.darts > 0 ? Number(((l.bot.points / l.bot.darts) * 3).toFixed(1)) : 0));
+    const xLabels = activeLegs.map((l, idx) => `Leg ${l.legNumber || idx + 1}`);
+    const maxAvg = Math.max(60, ...series1, ...series2);
+    const yMax = Math.ceil((maxAvg + 10) / 10) * 10;
+
+    ctx.font = "700 11px 'Chakra Petch', sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i <= 4; i++) {
+        const val = (yMax * i) / 4;
+        const y = padT + plotH - (i / 4) * plotH;
+        ctx.strokeStyle = "rgba(244, 236, 220, 0.12)";
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = "#a89f8e";
+        ctx.fillText(String(Math.round(val)), padL - 8, y);
+    }
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const totalSteps = Math.max(1, xLabels.length - 1);
+    xLabels.forEach((lbl, idx) => {
+        const x = xLabels.length === 1 ? padL + plotW / 2 : padL + (idx / totalSteps) * plotW;
+        ctx.fillStyle = "#a89f8e";
+        ctx.fillText(lbl, x, padT + plotH + 8);
+    });
+
+    function drawLegAvgLine(vals, color) {
+        if (!vals.length) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        vals.forEach((v, idx) => {
+            const x = vals.length === 1 ? padL + plotW / 2 : padL + (idx / Math.max(1, xLabels.length - 1)) * plotW;
+            const y = padT + plotH - (v / Math.max(1, yMax)) * plotH;
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        vals.forEach((v, idx) => {
+            const x = vals.length === 1 ? padL + plotW / 2 : padL + (idx / Math.max(1, xLabels.length - 1)) * plotW;
+            const y = padT + plotH - (v / Math.max(1, yMax)) * plotH;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+        });
+    }
+
+    drawLegAvgLine(series1, "#4cd987");
+    if (!entry.isSolo) drawLegAvgLine(series2, "#ff7b7b");
+}
+
+window.addEventListener("resize", () => {
+    const postMatchScreen = document.getElementById("postMatchStatsScreen");
+    if (postMatchScreen && postMatchScreen.style.display !== "none" && gsUiState.summary) {
+        renderPostMatchStatsView();
+    }
+});
 
 /* ---------- Hilfsfunktionen & UI-Update ---------- */
 function parseDartData(dart) {
