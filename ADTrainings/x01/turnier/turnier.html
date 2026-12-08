@@ -18,9 +18,11 @@
         <button type="button" class="hdr-btn" onclick="openRosterModal()">Spielerkarten &amp; Bots</button>
         <button type="button" class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
         <button type="button" class="hdr-btn" onclick="changeBoardIp()">IP</button>
-        <a href="../x01.html" class="hdr-btn">Zu X01</a>
+        <a href="turnier.html" class="hdr-btn">Turnier Setup</a>
         <a href="../../index.html" class="hdr-btn">Startseite</a>
+        <a href="turnier-stats.html" class="hdr-btn">Turnier-Stats</a>
       </div>
+    </header>
 
     <!-- =====================================================
          1. TURNIER-SETUP & SPIELERKARTEN-VORSCHAU
@@ -99,7 +101,10 @@
       <div class="sec-label">TEILNEHMERFELD &amp; SPIELERKARTEN (16 TOUR-CARDS)</div>
       <div id="setupCardsPreview" class="cards-preview-grid"></div>
 
-      <button type="button" class="start-btn" onclick="createAndStartTournament()">NEUES TURNIER STARTEN</button>
+      <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;">
+        <button type="button" class="start-btn" onclick="createAndStartTournament()">NEUES TURNIER STARTEN</button>
+        <button type="button" id="viewLastTourBtn" class="hdr-btn" style="display: none; padding: 19px 28px; font-size: 18px; border-color: var(--accent-gold); color: var(--accent-gold);" onclick="openLastCompletedTournament()">🏆 DEIN LETZTES TURNIER</button>
+      </div>
     </section>
 
     <!-- =====================================================
@@ -178,6 +183,9 @@
               <span id="userSetsBadge" class="m-badge" style="display: none;">Sets: 0</span>
               <span id="userLegsBadge" class="m-badge">Legs: 0</span>
             </div>
+            <div class="starter-row" style="justify-content: center; margin-top: 8px; min-height: 28px;">
+              <span id="userStarterBadge" class="starter-pill" style="display: none;">🎯 ANWURF</span>
+            </div>
           </div>
 
           <div>
@@ -201,6 +209,9 @@
             <div class="match-badges" style="justify-content: center; margin-top: 8px;">
               <span id="botSetsBadge" class="m-badge" style="display: none;">Sets: 0</span>
               <span id="botLegsBadge" class="m-badge">Legs: 0</span>
+            </div>
+            <div class="starter-row" style="justify-content: center; margin-top: 8px; min-height: 28px;">
+              <span id="botStarterBadge" class="starter-pill" style="display: none;">🎯 ANWURF</span>
             </div>
           </div>
 
@@ -263,16 +274,40 @@
     </section>
 
     <!-- =====================================================
-         5. TURNIER-ABSCHLUSS / SIEGEREHRUNG
+         5. TURNIER-ABSCHLUSS / PODIUM, STATS & TURNIERBAUM
     ====================================================== -->
-    <section id="tourFinishScreen" class="card" style="display: none;">
-      <div class="sec-label" style="text-align: center; color: var(--accent-gold);">TURNIER BEENDET</div>
-      <h2 id="tourChampionTitle" style="font-family: 'Cinzel', serif; font-size: 36px; margin: 10px 0;">CHAMPION</h2>
-      <div id="tourChampionCardWrap" style="max-width: 440px; margin: 18px auto;"></div>
-      <div id="tourSummaryStats" class="summary-grid" style="max-width: 780px; margin: 20px auto;"></div>
-      <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 20px;">
-        <button type="button" class="next-turn-btn" onclick="backToTourHub()">Turnierbaum ansehen</button>
-        <button type="button" class="start-btn" style="margin: 0;" onclick="resetToTourSetup()">Neues Turnier starten</button>
+    <section id="tourFinishScreen" style="display: none;">
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+          <div style="text-align: left;">
+            <div class="sec-label" style="color: var(--accent-gold); margin-bottom: 4px;">TURNIER-ARCHIV &amp; SIEGEREHRUNG</div>
+            <h2 id="tourChampionTitle" style="font-family: 'Cinzel', serif; font-size: 32px; margin: 0;">CHAMPION</h2>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="hdr-btn" onclick="resetToTourSetup()">← Zurück zum Setup</button>
+            <button type="button" class="start-btn" style="padding: 12px 24px; font-size: 16px;" onclick="resetToTourSetup()">Neues Turnier</button>
+          </div>
+        </div>
+
+        <!-- Podium Platz 1 - 3 -->
+        <div class="sec-label" style="color: var(--accent-gold); margin-top: 18px;">SIEGERTREPPCHEN (TOP 3)</div>
+        <div id="tourPodiumGrid" class="podium-grid"></div>
+
+        <!-- Deine eigene Turnier-Leistung -->
+        <div class="sec-label" style="color: var(--accent-green-bright); margin-top: 24px;">DEINE TURNIER-LEISTUNG</div>
+        <div id="tourSummaryStats" class="summary-grid" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));"></div>
+        <div id="tourUserMatchLog" class="user-match-log"></div>
+      </div>
+
+      <!-- Gruppen (falls Grand Slam) + Kompletter KO-Turnierbaum -->
+      <div id="archiveGroupsSection" class="card" style="display: none;">
+        <div class="sec-label" style="color: var(--accent-gold);">ABSCHLUSSTABELLEN GRUPPENPHASE</div>
+        <div id="archiveGroupsGrid" class="groups-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-label" style="color: var(--accent-gold);">KOMPLETTER KO-TURNIERBAUM</div>
+        <div id="archiveBracketContainer" class="bracket-wrapper"></div>
       </div>
     </section>
 

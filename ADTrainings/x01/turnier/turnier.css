@@ -477,41 +477,124 @@ body {
   border-left: 4px solid var(--accent-green-bright);
 }
 
+/* ---------- KO-Turnierbaum (TV-Bracket mit Linien & Zentrierung) ---------- */
 .bracket-wrapper {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(290px, 1fr);
-  gap: 20px;
+  grid-auto-columns: minmax(305px, 1fr);
+  gap: 36px;
   overflow-x: auto;
-  padding-bottom: 10px;
+  padding: 12px 6px 18px;
   text-align: left;
+  align-items: stretch;
 }
 
 .bracket-round-col {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  min-width: 305px;
 }
 
 .bracket-round-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--accent-gold);
   text-transform: uppercase;
-  letter-spacing: 1.5px;
-  padding-bottom: 6px;
+  letter-spacing: 1.6px;
+  padding-bottom: 8px;
+  margin-bottom: 14px;
   border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.bracket-round-matches {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 14px;
+}
+
+.bracket-match-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+/* Horizontale & vertikale Verbindungslinien zwischen den Runden */
+.bracket-round-col:not(:last-child) .bracket-match-slot::after {
+  content: "";
+  position: absolute;
+  right: -18px;
+  width: 18px;
+  height: 2px;
+  background: #3a414d;
+}
+
+.bracket-round-col:not(:last-child) .bracket-match-slot:nth-child(odd)::before {
+  content: "";
+  position: absolute;
+  right: -18px;
+  top: 50%;
+  height: calc(50% + 7px);
+  width: 2px;
+  background: #3a414d;
+}
+
+.bracket-round-col:not(:last-child) .bracket-match-slot:nth-child(even)::before {
+  content: "";
+  position: absolute;
+  right: -18px;
+  bottom: 50%;
+  height: calc(50% + 7px);
+  width: 2px;
+  background: #3a414d;
+}
+
+.bracket-round-col:not(:first-child) .bracket-match-box::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 50%;
+  width: 18px;
+  height: 2px;
+  background: #3a414d;
 }
 
 .bracket-match-box {
-  background: var(--panel-elev);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px;
+  position: relative;
+  width: 100%;
+  background: linear-gradient(160deg, #1e232b 0%, #15181e 100%);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 11px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  transition: 0.18s ease;
 }
 
 .bracket-match-box.user-match {
   border-color: var(--accent-green-bright);
+  box-shadow: 0 0 18px rgba(76, 217, 135, 0.18);
+}
+
+.bracket-match-box.final-match {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 22px rgba(224, 168, 46, 0.2);
+}
+
+.bm-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: var(--cream-dim);
+  margin-bottom: 5px;
+  text-transform: uppercase;
 }
 
 .bm-row {
@@ -519,12 +602,22 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 6px 4px;
-  font-size: 16px;
+  padding: 6px 6px;
+  border-radius: 6px;
+  font-size: 15px;
 }
 
 .bm-row + .bm-row {
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  margin-top: 2px;
+}
+
+.bm-row.winner-row {
+  background: rgba(76, 217, 135, 0.1);
+}
+
+.bm-row.loser-row {
+  opacity: 0.52;
 }
 
 .bm-player {
@@ -532,17 +625,115 @@ body {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1;
 }
 
-.bm-player.winner {
+.bm-mini-ava {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--p-color, var(--border));
+  flex-shrink: 0;
+  background: #0e1013;
+}
+
+.bm-seed-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cream-dim);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.bm-name-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bm-player.winner .bm-name-text {
   color: var(--accent-green-bright);
   font-weight: 700;
 }
 
 .bm-score {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   color: var(--accent-gold);
+  min-width: 22px;
+  text-align: right;
+}
+
+/* ---------- Podium & Turnier-Archiv ---------- */
+.podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 10px;
+}
+
+@media (max-width: 960px) {
+  .podium-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.podium-card {
+  background: var(--panel-elev);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: left;
+  position: relative;
+}
+
+.podium-card.place-1 {
+  border-color: #e0a82e;
+  background: linear-gradient(165deg, rgba(224, 168, 46, 0.16) 0%, var(--panel-elev) 100%);
+  box-shadow: 0 0 24px rgba(224, 168, 46, 0.2);
+}
+
+.podium-card.place-2 {
+  border-color: #cbd5e1;
+  background: linear-gradient(165deg, rgba(203, 213, 225, 0.1) 0%, var(--panel-elev) 100%);
+}
+
+.podium-card.place-3 {
+  border-color: #cd7f32;
+  background: linear-gradient(165deg, rgba(205, 127, 50, 0.12) 0%, var(--panel-elev) 100%);
+}
+
+.podium-rank-badge {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  margin-bottom: 10px;
+}
+
+.user-match-log {
+  margin-top: 16px;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+
+.uml-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--panel-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 15px;
 }
 
 /* ---------- Bull-Off ---------- */
@@ -655,6 +846,25 @@ body {
   font-size: 16px;
   font-weight: 700;
   color: var(--accent-gold);
+}
+
+.starter-row {
+  display: flex;
+  align-items: center;
+}
+
+.starter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  background: rgba(224, 168, 46, 0.18);
+  color: var(--accent-gold);
+  border: 1px solid rgba(224, 168, 46, 0.55);
 }
 
 .remaining-score {
@@ -951,16 +1161,10 @@ body {
 
 #chalkboardListUser,
 #chalkboardListBot {
-    flex: 1 1 auto;
-    min-height: 0;
-    height: 100%;
-    max-height: none;
-    overflow-y: auto;
-    scroll-behavior: smooth;
-}
-#chalkboardListUser,
-#chalkboardListBot {
-    height: clamp(240px, 48vh, 520px);
-    overflow-y: auto;
-    scroll-behavior: smooth;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: clamp(240px, 48vh, 520px);
+  max-height: none;
+  overflow-y: auto;
+  scroll-behavior: smooth;
 }

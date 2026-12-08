@@ -645,7 +645,7 @@ function startX01Match() {
         chalkBot.style.display = "none";
     } else {
         stageEl.classList.remove("solo-mode");
-        botPanel.style.display = "block";
+        botPanel.style.display = "flex";
         chalkBot.style.display = "flex";
         updatePlayerHeaderLabels();
         const b1 = document.getElementById("bullP1Name");
@@ -831,11 +831,12 @@ function finishBullOffComparison() {
 function beginNewLeg(starter, requireInitialTakeout = false) {
     userUndoStack = [];
     state.phase = "playing";
-    state.activePlayer = config.opponentType === "solo" ? "user" : starter;
+    state.legStarter = config.opponentType === "solo" ? "user" : starter;
+    state.activePlayer = state.legStarter;
     state.roundNumber = 1;
     state.awaitingLegTakeout = false;
 
-    currentLegRecord = createLegDetailSkeleton(state.legNumber, state.activePlayer);
+    currentLegRecord = createLegDetailSkeleton(state.legNumber, state.legStarter);
 
     const needsDoubleIn = config.inOutMode === "double_in" || config.inOutMode === "double_in_out";
     state.userRemaining = config.startPoints;
@@ -2482,6 +2483,16 @@ function updateScoreboardUI() {
     document.getElementById("userLegsBadge").textContent = `Legs: ${state.userLegs}`;
     document.getElementById("botLegsBadge").textContent = `Legs: ${state.botLegs}`;
 
+    const showStarter = config.opponentType !== "solo";
+    const userStarterEl = document.getElementById("userStarterBadge");
+    const botStarterEl = document.getElementById("botStarterBadge");
+    if (userStarterEl) {
+        userStarterEl.style.display = showStarter && state.legStarter === "user" ? "inline-flex" : "none";
+    }
+    if (botStarterEl) {
+        botStarterEl.style.display = showStarter && state.legStarter === "bot" ? "inline-flex" : "none";
+    }
+
     const isDoubleOut = config.inOutMode === "double_out" || config.inOutMode === "double_in_out";
     document.getElementById("userCheckoutHint").textContent = (isDoubleOut && state.userOpened && CHECKOUT_GUIDE[state.userRemaining])
         ? `Finish: ${CHECKOUT_GUIDE[state.userRemaining]}` : "";
@@ -2490,14 +2501,16 @@ function updateScoreboardUI() {
 
     const uMatchAvg = state.userTotalDarts > 0 ? ((state.userTotalPoints / state.userTotalDarts) * 3).toFixed(1) : "0.0";
     const uLegAvg = state.userLegDarts > 0 ? ((state.userLegPoints / state.userLegDarts) * 3).toFixed(1) : "0.0";
-    const bAvg = state.botTotalDarts > 0 ? ((state.botTotalPoints / state.botTotalDarts) * 3).toFixed(1) : "0.0";
+    const bMatchAvg = state.botTotalDarts > 0 ? ((state.botTotalPoints / state.botTotalDarts) * 3).toFixed(1) : "0.0";
+    const bLegAvg = state.botLegDarts > 0 ? ((state.botLegPoints / state.botLegDarts) * 3).toFixed(1) : "0.0";
 
     document.getElementById("userMatchAvg").textContent = hideAvgDuringGame ? "•••" : uMatchAvg;
     document.getElementById("userLegAvg").textContent = hideAvgDuringGame ? "•••" : uLegAvg;
     document.getElementById("userDarts").textContent = state.userLegDarts;
     document.getElementById("userLastTurn").textContent = state.userLastTurnText;
 
-    document.getElementById("botAvg").textContent = hideAvgDuringGame ? "•••" : bAvg;
+    document.getElementById("botMatchAvg").textContent = hideAvgDuringGame ? "•••" : bMatchAvg;
+    document.getElementById("botLegAvg").textContent = hideAvgDuringGame ? "•••" : bLegAvg;
     document.getElementById("botDarts").textContent = state.botLegDarts;
     document.getElementById("botLastTurn").textContent = state.botLastTurnText;
 

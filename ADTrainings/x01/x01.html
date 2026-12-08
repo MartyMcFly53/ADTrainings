@@ -166,10 +166,13 @@
         <div class="player-panel active-turn" id="panelUser">
           <div>
             <div class="player-header">
-              <div class="player-name"><span class="turn-dot"></span><span id="p1DisplayName">DU</span></div>
+              <div class="player-name">
+                <span class="turn-dot"></span><span id="p1DisplayName">DU</span>
+                <span class="starter-badge" id="userStarterBadge" style="display: none;">🎯 Anwurf</span>
+              </div>
               <div class="match-badges">
                 <span class="m-badge" id="userSetsBadge" style="display: none;">Sets: 0</span>
-                <span class="m-badge" id="userLegsBadge">Legs: 0</span>
+                <span class="m-badge leg-badge" id="userLegsBadge">Legs: 0</span>
               </div>
             </div>
             <div id="userInLock" class="in-lock-badge" style="display: none;">DOUBLE IN GESPERRT</div>
@@ -189,10 +192,13 @@
         <div class="player-panel" id="panelBot">
           <div>
             <div class="player-header">
-              <div class="player-name"><span class="turn-dot"></span><span id="botDisplayName">BOT (50 AVG)</span></div>
+              <div class="player-name">
+                <span class="turn-dot"></span><span id="botDisplayName">BOT (50 AVG)</span>
+                <span class="starter-badge" id="botStarterBadge" style="display: none;">🎯 Anwurf</span>
+              </div>
               <div class="match-badges">
                 <span class="m-badge" id="botSetsBadge" style="display: none;">Sets: 0</span>
-                <span class="m-badge" id="botLegsBadge">Legs: 0</span>
+                <span class="m-badge leg-badge" id="botLegsBadge">Legs: 0</span>
               </div>
             </div>
             <div id="botInLock" class="in-lock-badge" style="display: none;">DOUBLE IN GESPERRT</div>
@@ -214,8 +220,9 @@
             </div>
           </div>
 
-          <div class="mini-stats-3">
-            <div>3-Dart-Avg<strong id="botAvg">0.0</strong></div>
+          <div class="mini-stats-4">
+            <div>Match AVG<strong id="botMatchAvg">0.0</strong></div>
+            <div>Leg AVG<strong id="botLegAvg">0.0</strong></div>
             <div>Darts (Leg)<strong id="botDarts">0</strong></div>
             <div>Letzte Aufn.<strong id="botLastTurn">-</strong></div>
           </div>

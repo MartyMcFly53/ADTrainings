@@ -234,7 +234,7 @@ function getHumanParticipant() {
         isHuman: true,
         name,
         nick,
-        style: "Autodarts Live",
+        style: "Cowtails",
         avg: 0,
         color: "#4cd987",
         emblem: "star"
@@ -252,6 +252,12 @@ function refreshSetupPreview() {
     const prize = Number(localStorage.getItem("tourCareerPrize") || "0");
     const prizeEl = document.getElementById("careerPrizeDisplay");
     if (prizeEl) prizeEl.textContent = `£${prize.toLocaleString("de-DE")}`;
+}
+
+function updateLastTourButtonVisibility() {
+    const btn = document.getElementById("viewLastTourBtn");
+    if (!btn) return;
+    btn.style.display = localStorage.getItem("lastCompletedX01Tournament") ? "inline-flex" : "none";
 }
 
 function selectTourFormat(fmt, el) {
@@ -292,7 +298,9 @@ function closeRosterModal() {
 
 function saveBotRosterEdits() {
     const savedCustom = JSON.parse(localStorage.getItem("tourCustomBots") || "null");
-    const baseList = Array.isArray(savedCustom) && savedCustom.length === 15 ? savedCustom : JSON.parse(JSON.stringify(DEFAULT_TOUR_BOTS));
+    const baseList = Array.isArray(savedCustom) && savedCustom.length === 15
+        ? savedCustom
+        : JSON.parse(JSON.stringify(DEFAULT_TOUR_BOTS));
 
     baseList.forEach((b, idx) => {
         const nVal = document.getElementById(`editBotName_${idx}`)?.value.trim();
@@ -304,15 +312,33 @@ function saveBotRosterEdits() {
     localStorage.setItem("tourCustomBots", JSON.stringify(baseList));
     closeRosterModal();
     refreshSetupPreview();
-    if (activeTour) renderTourHub();
+    if (activeTour) {
+        baseList.forEach(b => {
+            if (activeTour.participants[b.id]) {
+                activeTour.participants[b.id].name = b.name;
+                activeTour.participants[b.id].nick = b.nick;
+            }
+        });
+        saveActiveTournament();
+        renderTourHub();
+    }
 }
 
 function resetBotRosterDefaults() {
     localStorage.removeItem("tourCustomBots");
+    if (activeTour) {
+        DEFAULT_TOUR_BOTS.forEach(b => {
+            if (activeTour.participants[b.id]) {
+                activeTour.participants[b.id].name = b.name;
+                activeTour.participants[b.id].nick = b.nick;
+            }
+        });
+        saveActiveTournament();
+    }
     openRosterModal();
     refreshSetupPreview();
+    if (activeTour) renderTourHub();
 }
-
 /* ---------- Turnier-Erstellung & Struktur ---------- */
 function getRoundTargets(format, scale) {
     const mult = scale === "short" ? -1 : (scale === "long" ? 1 : 0);
@@ -388,7 +414,9 @@ function createAndStartTournament() {
             totalPoints: 0,
             totalDarts: 0,
             count180: 0,
-            bestCheckout: 0
+            bestCheckout: 0,
+            earnedPrize: 0,
+            matchHistory: []
         },
         championId: null
     };
@@ -576,6 +604,7 @@ function resetToTourSetup() {
     document.getElementById("tourFinishScreen").style.display = "none";
     document.getElementById("tourSetupScreen").style.display = "block";
     refreshSetupPreview();
+    updateLastTourButtonVisibility();
 }
 
 /* ---------- Bot-gegen-Bot Simulation ---------- */
@@ -742,6 +771,69 @@ function simulateAllRemainingBotMatches() {
     renderTourHub();
 }
 
+/* ---------- KO-Turnierbaum Rendering ---------- */
+function renderBracketTreeHtml(tour) {
+    const humanLiveAvg = tour.userStats && tour.userStats.totalDarts > 0
+        ? ((tour.userStats.totalPoints / tour.userStats.totalDarts) * 3).toFixed(1)
+        : "0.0";
+
+    return tour.koRounds.map((round, rIdx) => {
+        const isFinalRound = rIdx === tour.koRounds.length - 1;
+        const sampleDist = round.matches[0]
+            ? (round.matches[0].isSetMode ? `Ft${round.matches[0].target} Sets` : `Ft${round.matches[0].target} Legs`)
+            : "";
+
+        return `
+        <div class="bracket-round-col">
+          <div class="bracket-round-title">
+            <span>${isFinalRound ? "🏆 " : ""}${round.name}</span>
+            <span style="font-size: 12px; color: var(--cream-dim);">${sampleDist}</span>
+          </div>
+          <div class="bracket-round-matches">
+            ${round.matches.map(m => {
+                const p1 = m.p1Id ? tour.participants[m.p1Id] : null;
+                const p2 = m.p2Id ? tour.participants[m.p2Id] : null;
+                const isUser = m.p1Id === "human" || m.p2Id === "human";
+                const hasWinner = Boolean(m.winnerId);
+                const statusBadge = hasWinner
+                    ? "BEENDET"
+                    : (p1 && p2 ? (isUser ? "DEIN MATCH" : "BEREIT") : "WARTE AUF SIEGER");
+
+                const renderRow = (player, score, isWin, isLoss) => {
+                    const avgLabel = player
+                        ? (player.isHuman ? `(${humanLiveAvg} AVG)` : `(${player.avg} AVG)`)
+                        : "";
+                    return `
+                      <div class="bm-row ${isWin ? "winner-row" : ""} ${isLoss ? "loser-row" : ""}">
+                        <div class="bm-player ${isWin ? "winner" : ""}">
+                          ${player ? `<div class="bm-mini-ava" style="--p-color: ${player.color};">${renderComicAvatarSvg(player)}</div>` : ""}
+                          ${player ? `<span class="bm-seed-tag">${player.isHuman ? "DU" : `#${player.seed}`}</span>` : ""}
+                          <span class="bm-name-text">${player ? `${player.name} ${avgLabel}` : "TBD"}</span>
+                        </div>
+                        <span class="bm-score">${p1 && p2 ? score : "-"}</span>
+                      </div>
+                    `;
+                };
+
+                return `
+                  <div class="bracket-match-slot">
+                    <div class="bracket-match-box ${isUser ? "user-match" : ""} ${isFinalRound ? "final-match" : ""}">
+                      <div class="bm-meta">
+                        <span>${m.id.replace("_", " ")}</span>
+                        <span style="color: ${isUser && !hasWinner ? "var(--accent-green-bright)" : "var(--cream-dim)"};">${statusBadge}</span>
+                      </div>
+                      ${renderRow(p1, m.p1Score, hasWinner && m.winnerId === m.p1Id, hasWinner && m.winnerId !== m.p1Id)}
+                      ${renderRow(p2, m.p2Score, hasWinner && m.winnerId === m.p2Id, hasWinner && m.winnerId !== m.p2Id)}
+                    </div>
+                  </div>
+                `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+}
+
 /* ---------- Turnier-Hub UI ---------- */
 function showTourHub() {
     advanceTournamentProgression();
@@ -773,7 +865,7 @@ function renderTourHub() {
         heroCard.innerHTML = `
           <div class="sec-label" style="text-align: center; color: var(--accent-gold);">TURNIER ABGESCHLOSSEN</div>
           <h2 style="font-family: 'Cinzel', serif; font-size: 30px; margin: 8px 0 14px;">SIEGER: ${champ.name.toUpperCase()}</h2>
-          <button type="button" class="next-turn-btn" onclick="openTournamentFinishScreen()">Siegerehrung &amp; Preisgeld öffnen</button>
+          <button type="button" class="next-turn-btn" onclick="openTournamentFinishScreen(false)">Siegerehrung &amp; Stats öffnen</button>
         `;
     } else if (nextUser) {
         const m = nextUser.match;
@@ -844,34 +936,7 @@ function renderTourHub() {
     }
 
     const bracketEl = document.getElementById("bracketContainer");
-    bracketEl.innerHTML = activeTour.koRounds.map(round => `
-      <div class="bracket-round-col">
-        <div class="bracket-round-title">${round.name}</div>
-        ${round.matches.map(m => {
-            const p1 = m.p1Id ? activeTour.participants[m.p1Id] : null;
-            const p2 = m.p2Id ? activeTour.participants[m.p2Id] : null;
-            const isUser = m.p1Id === "human" || m.p2Id === "human";
-            return `
-              <div class="bracket-match-box ${isUser ? "user-match" : ""}">
-                <div class="bm-row">
-                  <div class="bm-player ${m.winnerId && m.winnerId === m.p1Id ? "winner" : ""}">
-                    ${p1 ? renderClubEmblemSvg(p1.emblem, p1.color, 16) : ""}
-                    <span>${p1 ? `${p1.name}${p1.isHuman ? "" : ` (${p1.avg})`}` : "TBD"}</span>
-                  </div>
-                  <span class="bm-score">${p1 && p2 ? m.p1Score : "-"}</span>
-                </div>
-                <div class="bm-row">
-                  <div class="bm-player ${m.winnerId && m.winnerId === m.p2Id ? "winner" : ""}">
-                    ${p2 ? renderClubEmblemSvg(p2.emblem, p2.color, 16) : ""}
-                    <span>${p2 ? `${p2.name}${p2.isHuman ? "" : ` (${p2.avg})`}` : "TBD"}</span>
-                  </div>
-                  <span class="bm-score">${p1 && p2 ? m.p2Score : "-"}</span>
-                </div>
-              </div>
-            `;
-        }).join("")}
-      </div>
-    `).join("");
+    bracketEl.innerHTML = renderBracketTreeHtml(activeTour);
 }
 
 /* ---------- Live-Match im Turnier starten ---------- */
@@ -1323,7 +1388,6 @@ function handleTourLegWon(winner) {
     matchState.legStarter = matchState.legStarter === "user" ? "bot" : "user";
     const whoName = winner === "user" ? activeTour.participants.human.name : matchState.opponent.name;
 
-    // Immer warten bis das Board frei ist (kein Pfeil mehr steckt), bevor das nächste Leg startet
     if (winner === "user" || matchState.lastBoardThrowsCount > 0) {
         matchState.awaitingLegTakeout = true;
         matchState.waitingForTakeout = true;
@@ -1349,6 +1413,20 @@ function finalizeTourUserMatch(winner) {
 
     activeTour.userStats.matchesPlayed++;
     if (winner === "user") activeTour.userStats.matchesWon++;
+
+    const matchAvg = matchState.userTotalDarts > 0
+        ? ((matchState.userTotalPoints / matchState.userTotalDarts) * 3).toFixed(1)
+        : "0.0";
+    if (!Array.isArray(activeTour.userStats.matchHistory)) activeTour.userStats.matchHistory = [];
+    activeTour.userStats.matchHistory.push({
+        phase: m.phaseName,
+        opponentName: matchState.opponent.name,
+        opponentAvg: matchState.opponent.avg,
+        userScore: uScore,
+        oppScore: bScore,
+        won: winner === "user",
+        avg: matchAvg
+    });
 
     if (currentMatchRef.scope === "group") {
         activeTour.groups.forEach(g => {
@@ -1376,51 +1454,175 @@ function finalizeTourUserMatch(winner) {
         document.getElementById("turnStatusMessage").textContent = "Match gewonnen! Bitte Pfeile ziehen...";
     } else {
         matchState.phase = "idle";
-        if (activeTour.stage === "completed") openTournamentFinishScreen();
+        if (activeTour.stage === "completed") openTournamentFinishScreen(false);
         else showTourHub();
     }
 }
 
-function openTournamentFinishScreen() {
+/* ---------- Turnier-Abschluss, Podium & Archiv ---------- */
+function getTournamentPodium(tour) {
+    const finalRound = tour.koRounds[tour.koRounds.length - 1];
+    const finalMatch = finalRound?.matches[0];
+    const champion = finalMatch?.winnerId ? tour.participants[finalMatch.winnerId] : null;
+
+    let runnerUp = null;
+    if (finalMatch && champion) {
+        const runnerId = finalMatch.p1Id === champion.id ? finalMatch.p2Id : finalMatch.p1Id;
+        runnerUp = tour.participants[runnerId] || null;
+    }
+
+    const semiRound = tour.koRounds[tour.koRounds.length - 2];
+    const thirdPlacePlayers = [];
+    if (semiRound) {
+        semiRound.matches.forEach(sm => {
+            if (sm.winnerId) {
+                const loserId = sm.p1Id === sm.winnerId ? sm.p2Id : sm.p1Id;
+                if (loserId && tour.participants[loserId]) {
+                    thirdPlacePlayers.push(tour.participants[loserId]);
+                }
+            }
+        });
+    }
+
+    return { champion, runnerUp, thirdPlacePlayers };
+}
+
+function getUserPlacementLabel(tour) {
+    if (tour.championId === "human") return "🏆 TURNIERSIEGER (1. PLATZ)";
+    const finalMatch = tour.koRounds[tour.koRounds.length - 1]?.matches[0];
+    if (finalMatch && (finalMatch.p1Id === "human" || finalMatch.p2Id === "human")) return "🥈 FINALIST (2. PLATZ)";
+    const semiRound = tour.koRounds[tour.koRounds.length - 2];
+    if (semiRound && semiRound.matches.some(m => m.p1Id === "human" || m.p2Id === "human")) return "🥉 HALBFINALE (3. PLATZ)";
+    for (let r = tour.koRounds.length - 3; r >= 0; r--) {
+        if (tour.koRounds[r].matches.some(m => m.p1Id === "human" || m.p2Id === "human")) {
+            return `AUS IM ${tour.koRounds[r].name}`;
+        }
+    }
+    return "GRUPPENPHASE";
+}
+
+function openTournamentFinishScreen(fromArchive = false) {
+    document.getElementById("tourSetupScreen").style.display = "none";
     document.getElementById("tourHubScreen").style.display = "none";
     document.getElementById("matchInterface").style.display = "none";
     document.getElementById("tourFinishScreen").style.display = "block";
 
-    const champ = activeTour.participants[activeTour.championId];
-    document.getElementById("tourChampionTitle").textContent = `${champ.name.toUpperCase()} GEWINNT DAS TURNIER!`;
-    document.getElementById("tourChampionCardWrap").innerHTML = buildPlayerCardHtml(champ);
+    const tour = activeTour;
+    const { champion, runnerUp, thirdPlacePlayers } = getTournamentPodium(tour);
+    document.getElementById("tourChampionTitle").textContent = `${tour.title} – ${champion ? champion.name.toUpperCase() : "BEENDET"}`;
 
-    const range = DIFFICULTY_RANGES[activeTour.difficulty] || DIFFICULTY_RANGES.amateur;
-    const earned = champ.isHuman
-        ? range.prizeWin
-        : Math.round(range.prizeWin * 0.2 * activeTour.userStats.matchesWon);
+    if (!fromArchive) {
+        const range = DIFFICULTY_RANGES[tour.difficulty] || DIFFICULTY_RANGES.amateur;
+        const earned = champion && champion.isHuman
+            ? range.prizeWin
+            : Math.round(range.prizeWin * 0.2 * tour.userStats.matchesWon);
 
-    const prevCareer = Number(localStorage.getItem("tourCareerPrize") || "0");
-    localStorage.setItem("tourCareerPrize", String(prevCareer + earned));
-    localStorage.removeItem("activeX01Tournament");
+        tour.userStats.earnedPrize = earned;
+        const prevCareer = Number(localStorage.getItem("tourCareerPrize") || "0");
+        localStorage.setItem("tourCareerPrize", String(prevCareer + earned));
+        localStorage.setItem("lastCompletedX01Tournament", JSON.stringify(tour));
+        const hist = JSON.parse(localStorage.getItem("x01TournamentHistory") || "[]");
+        if (!hist.some(x => x.id === tour.id)) hist.unshift(tour);
+        localStorage.setItem("x01TournamentHistory", JSON.stringify(hist.slice(0, 30)));
+        localStorage.removeItem("activeX01Tournament");
+    }
 
-    const tourAvg = activeTour.userStats.totalDarts > 0
-        ? ((activeTour.userStats.totalPoints / activeTour.userStats.totalDarts) * 3).toFixed(1)
+    const earnedDisplay = tour.userStats.earnedPrize || 0;
+    const podiumEl = document.getElementById("tourPodiumGrid");
+    podiumEl.innerHTML = `
+      <div class="podium-card place-1">
+        <span class="podium-rank-badge" style="background: rgba(224,168,46,0.22); color: #e0a82e;">🥇 1. PLATZ • CHAMPION</span>
+        ${champion ? buildPlayerCardHtml(champion) : ""}
+      </div>
+      <div class="podium-card place-2">
+        <span class="podium-rank-badge" style="background: rgba(203,213,225,0.18); color: #e2e8f0;">🥈 2. PLATZ • FINALIST</span>
+        ${runnerUp ? buildPlayerCardHtml(runnerUp) : ""}
+      </div>
+      <div class="podium-card place-3">
+        <span class="podium-rank-badge" style="background: rgba(205,127,50,0.2); color: #f59e0b;">🥉 3. PLATZ • HALBFINALISTEN</span>
+        <div style="display: grid; gap: 10px;">
+          ${thirdPlacePlayers.map(p => buildPlayerCardHtml(p)).join("")}
+        </div>
+      </div>
+    `;
+
+    const tourAvg = tour.userStats.totalDarts > 0
+        ? ((tour.userStats.totalPoints / tour.userStats.totalDarts) * 3).toFixed(1)
         : "0.0";
 
     document.getElementById("tourSummaryStats").innerHTML = `
       <div class="summary-box">
-        <div class="sec-label" style="text-align: center;">DEINE MATCH-BILANZ</div>
-        <div style="font-size: 26px; font-weight: 700; color: var(--accent-green-bright);">${activeTour.userStats.matchesWon} / ${activeTour.userStats.matchesPlayed} Siege</div>
+        <div class="sec-label" style="text-align: center;">PLATZIERUNG</div>
+        <div style="font-size: 20px; font-weight: 700; color: var(--accent-gold);">${getUserPlacementLabel(tour)}</div>
+      </div>
+      <div class="summary-box">
+        <div class="sec-label" style="text-align: center;">MATCH-BILANZ</div>
+        <div style="font-size: 24px; font-weight: 700; color: var(--accent-green-bright);">${tour.userStats.matchesWon} / ${tour.userStats.matchesPlayed} Siege</div>
       </div>
       <div class="summary-box">
         <div class="sec-label" style="text-align: center;">DEIN TURNIER-AVG</div>
-        <div style="font-size: 26px; font-weight: 700; color: var(--accent-gold);">${tourAvg}</div>
-      </div>
-      <div class="summary-box">
-        <div class="sec-label" style="text-align: center;">PREISGELD GEWONNEN</div>
-        <div style="font-size: 26px; font-weight: 700; color: var(--accent-gold);">+£${earned.toLocaleString("de-DE")}</div>
+        <div style="font-size: 24px; font-weight: 700; color: var(--cream);">${tourAvg}</div>
       </div>
       <div class="summary-box">
         <div class="sec-label" style="text-align: center;">HIGH FINISH / 180ER</div>
-        <div style="font-size: 24px; font-weight: 700;">${activeTour.userStats.bestCheckout || "-"} / ${activeTour.userStats.count180}</div>
+        <div style="font-size: 22px; font-weight: 700;">${tour.userStats.bestCheckout || "-"} / ${tour.userStats.count180}</div>
+      </div>
+      <div class="summary-box">
+        <div class="sec-label" style="text-align: center;">PREISGELD</div>
+        <div style="font-size: 24px; font-weight: 700; color: var(--accent-gold);">+£${earnedDisplay.toLocaleString("de-DE")}</div>
       </div>
     `;
+
+    const history = tour.userStats.matchHistory || [];
+    document.getElementById("tourUserMatchLog").innerHTML = history.length > 0
+        ? history.map(h => `
+            <div class="uml-row">
+              <strong style="color: var(--accent-gold);">${h.phase}</strong>
+              <span>vs. <strong>${h.opponentName}</strong> (~${h.opponentAvg} AVG)</span>
+              <span>Dein AVG: <strong>${h.avg}</strong></span>
+              <strong style="color: ${h.won ? "var(--accent-green-bright)" : "#ff8585"};">
+                ${h.won ? "SIEG" : "NIEDERLAGE"} (${h.userScore}:${h.oppScore})
+              </strong>
+            </div>
+          `).join("")
+        : "";
+
+    const archGroups = document.getElementById("archiveGroupsSection");
+    if (tour.format === "grand_slam" && Array.isArray(tour.groups)) {
+        archGroups.style.display = "block";
+        document.getElementById("archiveGroupsGrid").innerHTML = tour.groups.map(g => {
+            const standings = computeGroupStandings(g);
+            return `
+              <div class="group-box">
+                <div style="font-weight: 700; font-size: 18px; color: var(--accent-gold);">${g.name.toUpperCase()}</div>
+                <table class="group-table">
+                  <thead><tr><th>Spieler</th><th>Sp.</th><th>S</th><th>Legs</th><th>Diff</th><th>Pkt</th></tr></thead>
+                  <tbody>
+                    ${standings.map((r, idx) => `
+                      <tr class="${idx < 2 ? "group-qual" : ""}">
+                        <td style="color: ${r.player.isHuman ? "var(--accent-green-bright)" : "var(--cream)"};">${r.player.name}</td>
+                        <td>${r.played}</td><td>${r.won}</td><td>${r.legsFor}:${r.legsAgainst}</td>
+                        <td>${r.legsFor - r.legsAgainst >= 0 ? "+" : ""}${r.legsFor - r.legsAgainst}</td>
+                        <td style="color: var(--accent-gold);">${r.pts}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `;
+        }).join("");
+    } else {
+        archGroups.style.display = "none";
+    }
+
+    document.getElementById("archiveBracketContainer").innerHTML = renderBracketTreeHtml(tour);
+}
+
+function openLastCompletedTournament() {
+    const raw = localStorage.getItem("lastCompletedX01Tournament");
+    if (!raw) return;
+    activeTour = JSON.parse(raw);
+    openTournamentFinishScreen(true);
 }
 
 /* ---------- Pfeilkorrektur & UI ---------- */
@@ -1524,6 +1726,11 @@ function updateTourScoreboardUI() {
     document.getElementById("userLegsBadge").textContent = `Legs: ${matchState.userLegs}`;
     document.getElementById("botLegsBadge").textContent = `Legs: ${matchState.botLegs}`;
 
+    const isUserStarter = matchState.phase === "playing" && matchState.legStarter === "user";
+    const isBotStarter = matchState.phase === "playing" && matchState.legStarter === "bot";
+    document.getElementById("userStarterBadge").style.display = isUserStarter ? "inline-flex" : "none";
+    document.getElementById("botStarterBadge").style.display = isBotStarter ? "inline-flex" : "none";
+
     document.getElementById("userCheckoutHint").textContent = CHECKOUT_GUIDE[matchState.userRemaining] ? `Finish: ${CHECKOUT_GUIDE[matchState.userRemaining]}` : "";
     document.getElementById("botCheckoutHint").textContent = CHECKOUT_GUIDE[matchState.botRemaining] ? `Finish: ${CHECKOUT_GUIDE[matchState.botRemaining]}` : "";
 
@@ -1540,6 +1747,22 @@ function updateTourScoreboardUI() {
     document.getElementById("botDarts").textContent = matchState.botLegDarts;
     document.getElementById("botLastTurn").textContent = matchState.botLastTurnText;
     document.getElementById("roundCounterInfo").textContent = `Runde ${matchState.roundNumber}`;
+
+    const m = currentMatchRef && currentMatchRef.match;
+    let footText = "";
+    if (m) {
+        if (m.isSetMode) {
+            const legBo = (m.legsPerSet || 3) * 2 - 1;
+            const setBo = m.target * 2 - 1;
+            footText = `Best of ${legBo} Legs / Set (Best of ${setBo} Sets)`;
+        } else {
+            footText = `Best of ${m.target * 2 - 1} Legs`;
+        }
+    }
+    const footUserEl = document.getElementById("chalkFootUser");
+    const footBotEl = document.getElementById("chalkFootBot");
+    if (footUserEl) footUserEl.textContent = footText;
+    if (footBotEl) footBotEl.textContent = footText;
 
     for (let i = 0; i < 3; i++) {
         const bEl = document.getElementById(`botDart${i + 1}`);
@@ -1624,7 +1847,7 @@ ws.onmessage = (msg) => {
             if (matchState.awaitingEndTakeout) {
                 matchState.awaitingEndTakeout = false;
                 matchState.phase = "idle";
-                if (activeTour.stage === "completed") openTournamentFinishScreen();
+                if (activeTour.stage === "completed") openTournamentFinishScreen(false);
                 else showTourHub();
                 return;
             }
@@ -1689,6 +1912,28 @@ function resetAutodartsBoard() {
     fetch(`http://${boardIp}:3180/api/reset`, { method: "POST" }).catch(() => {});
 }
 
+function saveHumanProfile() {
+    const nameVal = (document.getElementById("humanNameInput")?.value || "").trim() || "DU";
+    const nickVal = (document.getElementById("humanNickInput")?.value || "").trim() || "THE CONTENDER";
+    tourSetup.humanName = nameVal;
+    tourSetup.humanNick = nickVal;
+    localStorage.setItem("tourHumanProfile", JSON.stringify({ name: nameVal, nick: nickVal }));
+}
+
+function loadHumanProfile() {
+    const raw = localStorage.getItem("tourHumanProfile");
+    if (!raw) return;
+    try {
+        const parsed = JSON.parse(raw);
+        if (parsed.name) tourSetup.humanName = parsed.name;
+        if (parsed.nick) tourSetup.humanNick = parsed.nick;
+        const nameInput = document.getElementById("humanNameInput");
+        const nickInput = document.getElementById("humanNickInput");
+        if (nameInput) nameInput.value = tourSetup.humanName;
+        if (nickInput) nickInput.value = tourSetup.humanNick;
+    } catch (e) {}
+}
+
 function changeBoardIp() {
     const newIp = prompt("Gib die IP-Adresse deines Autodarts Boardmanagers ein:", boardIp);
     if (newIp && newIp.trim() !== "") {
@@ -1697,10 +1942,41 @@ function changeBoardIp() {
     }
 }
 
+function saveHumanProfile() {
+    const nameVal = (document.getElementById("humanNameInput")?.value || "").trim() || "DU";
+    const nickVal = (document.getElementById("humanNickInput")?.value || "").trim() || "THE CONTENDER";
+    tourSetup.humanName = nameVal;
+    tourSetup.humanNick = nickVal;
+    localStorage.setItem("tourHumanProfile", JSON.stringify({ name: nameVal, nick: nickVal }));
+}
+
+function loadHumanProfile() {
+    const raw = localStorage.getItem("tourHumanProfile");
+    if (!raw) return;
+    try {
+        const parsed = JSON.parse(raw);
+        if (parsed.name) tourSetup.humanName = parsed.name;
+        if (parsed.nick) tourSetup.humanNick = parsed.nick;
+        const nameInput = document.getElementById("humanNameInput");
+        const nickInput = document.getElementById("humanNickInput");
+        if (nameInput) nameInput.value = tourSetup.humanName;
+        if (nickInput) nickInput.value = tourSetup.humanNick;
+    } catch (e) {}
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+    loadHumanProfile();
     refreshSetupPreview();
-    document.getElementById("humanNameInput").addEventListener("input", refreshSetupPreview);
-    document.getElementById("humanNickInput").addEventListener("input", refreshSetupPreview);
+    updateLastTourButtonVisibility();
+
+    document.getElementById("humanNameInput").addEventListener("input", () => {
+        saveHumanProfile();
+        refreshSetupPreview();
+    });
+    document.getElementById("humanNickInput").addEventListener("input", () => {
+        saveHumanProfile();
+        refreshSetupPreview();
+    });
 
     const savedTourRaw = localStorage.getItem("activeX01Tournament");
     if (savedTourRaw) {

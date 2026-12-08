@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>X01 Tour Championship – Turnier-Statistik</title>
+  <link rel="stylesheet" href="turnier-stats.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <h1>TURNIER-STATISTIK</h1>
+      <p class="subtitle">KARRIERE-GESAMT • TURNIER-CHRONIK • SIEGERTREPPCHEN &amp; KO-BAUM</p>
+
+      <div class="header-actions">
+        <a href="turnier.html" class="hdr-btn">Zum Turnier</a>
+        <button type="button" class="hdr-btn" onclick="clearTournamentArchive()">Chronik löschen</button>
+        <a href="turnier.html" class="hdr-btn">Turnier Setup</a>
+        <a href="../../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <!-- Karriere Gesamt -->
+    <section class="card">
+      <div class="sec-label" style="color: var(--accent-gold); margin-bottom: 12px;">
+        DEINE TURNIER-KARRIERE (GESAMT)
+      </div>
+      <div id="careerStatsGrid" class="kpi-grid"></div>
+    </section>
+
+    <!-- Liste aller Turniere -->
+    <div class="sec-label" style="margin-bottom: 10px;">
+      GESPIELTE TURNIERE (KLICKEN FÜR SIEGERTREPPCHEN, STATS &amp; TURNIERBAUM)
+    </div>
+    <div id="tournamentHistoryList"></div>
+
+  </div>
+
+  <!-- Turnier-Detail-Modal (öffnet beim Klick auf ein Turnier) -->
+  <div id="tourDetailModal" class="tour-detail-modal" onclick="if (event.target === this) closeTourDetailModal()">
+    <div class="tour-detail-inner">
+      <div class="card td-header-bar">
+        <div style="text-align: left;">
+          <div id="tdSubMeta" style="font-size: 12px; color: var(--cream-dim); text-transform: uppercase; margin-bottom: 4px;"></div>
+          <h2 id="tdTitle" style="font-family: 'Cinzel', serif; font-size: 28px; margin: 0;">TURNIER</h2>
+        </div>
+        <button type="button" class="hdr-btn" onclick="closeTourDetailModal()">Schließen</button>
+      </div>
+
+      <div class="card">
+        <div class="sec-label" style="color: var(--accent-gold);">SIEGERTREPPCHEN (TOP 3)</div>
+        <div id="tdPodiumGrid" class="podium-grid"></div>
+
+        <div class="sec-label" style="color: var(--accent-green-bright); margin-top: 24px;">DEINE TURNIER-LEISTUNG</div>
+        <div id="tdUserStatsGrid" class="kpi-grid"></div>
+        <div id="tdMatchLog" class="user-match-log"></div>
+      </div>
+
+      <div id="tdGroupsCard" class="card" style="display: none;">
+        <div class="sec-label" style="color: var(--accent-gold);">GRUPPENPHASE</div>
+        <div id="tdGroupsGrid" class="groups-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-label" style="color: var(--accent-gold);">KOMPLETTER KO-TURNIERBAUM</div>
+        <div id="tdBracketContainer" class="bracket-wrapper"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="turnier-stats.js"></script>
+</body>
+</html>
