@@ -130,6 +130,31 @@
         .module-card:hover .dbl-arc { animation: dblPulse .95s ease-in-out infinite; transform-origin: 50% 50%; } @keyframes dblPulse { 50% { transform: scale(1.12); filter: drop-shadow(0 0 8px #2dd4bf) brightness(1.35); } }
         .killer-card:hover { border-color: #ff5a5a; }
 
+        /* Turnier-Logo Animationen */
+        .t-ring { transform-origin: 50% 50%; animation: spin 10s linear infinite; opacity: .75; }
+        .t-shine { animation: tShine 3.2s ease-in-out infinite; }
+        .t-dart { transform-origin: 24px 24px; animation: tDartHoverIdle 2.8s ease-in-out infinite; }
+        .module-card:hover .t-dart { animation: tDartStrike .52s var(--ease) forwards; }
+        .t-star { animation: tSpark 2.2s ease-in-out infinite; }
+        .t-star.s2 { animation-delay: .9s; }
+        @keyframes tShine {
+            0%, 25%   { transform: translateX(-22px); }
+            60%, 100% { transform: translateX(34px); }
+        }
+        @keyframes tDartHoverIdle {
+            0%, 100% { transform: translate(0, 0); }
+            50%      { transform: translate(2px, -2px); }
+        }
+        @keyframes tDartStrike {
+            0%   { transform: translate(9px, -9px) scale(1.08); }
+            65%  { transform: translate(-1.5px, 1.5px) scale(.97); }
+            100% { transform: translate(0, 0) scale(1); }
+        }
+        @keyframes tSpark {
+            0%, 100% { opacity: .25; transform: scale(.8); }
+            50%      { opacity: 1; transform: scale(1.3); }
+        }
+
         /* ---------- Infos ---------- */
         .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } @media (max-width: 860px) { .info-grid { grid-template-columns: 1fr; } }
         .info-panel { padding: 20px 24px; border-radius: 16px; background: linear-gradient(180deg, #181b21, #13161a); border: 1px solid var(--border); border-left: 4px solid var(--accent-gold); font-size: 13px; line-height: 1.7; color: var(--cream-dim); }
@@ -186,9 +211,9 @@
         <!-- Gruppen-Tabs -->
         <nav class="category-tabs" id="catTabs" aria-label="Spielgruppen">
             <span class="cat-ind" id="catInd"></span>
-            <button type="button" class="cat-tab active" data-cat="multiplayer" onclick="selectCategory('multiplayer')"><span>Multiplayer</span><span class="tab-count">7</span></button>
+            <button type="button" class="cat-tab active" data-cat="multiplayer" onclick="selectCategory('multiplayer')"><span>Multiplayer</span><span class="tab-count">8</span></button>
             <button type="button" class="cat-tab" data-cat="scoring" onclick="selectCategory('scoring')"><span>Scoring &amp; Challenges</span><span class="tab-count">4</span></button>
-            <button type="button" class="cat-tab" data-cat="precision" onclick="selectCategory('precision')"><span>Präzision &amp; Checkout</span><span class="tab-count">6</span></button>
+            <button type="button" class="cat-tab" data-cat="precision" onclick="selectCategory('precision')"><span>Präzision &amp; Checkout</span><span class="tab-count">7</span></button>
             <button type="button" class="cat-tab" data-cat="beta" onclick="selectCategory('beta')"><span>BETA</span><span class="tab-count">1</span></button>
         </nav>
 
@@ -209,6 +234,44 @@
                     <p>121 bis 2001 mit Single, Double In, Double Out &amp; Kombi, Legs/Sets, Bull-Off, Bot (30–100) und Ghost-Bot.</p>
                 </div>
                 <div class="module-action">Match starten <i>→</i></div>
+            </a>
+
+            <a href="x01/turnier/turnier.html" class="module-card" data-group="multiplayer" style="--c: #e0a82e;">
+                <div>
+                    <div class="game-logo-slot"><div class="logo">
+                        <svg class="emb" viewBox="0 0 48 48">
+                            <defs>
+                                <linearGradient id="tGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#ffe082"/>
+                                    <stop offset="50%" stop-color="#e0a82e"/>
+                                    <stop offset="100%" stop-color="#8f6212"/>
+                                </linearGradient>
+                                <clipPath id="tCupClip">
+                                    <path d="M14 11h20l-2 12c-1 5-4 8-8 8s-7-3-8-8z"/>
+                                </clipPath>
+                            </defs>
+                            <circle class="t-ring" cx="24" cy="24" r="21" fill="none" stroke="#e0a82e" stroke-width="1.5" stroke-dasharray="4 4"/>
+                            <path d="M14 14h-4c-2 0-3 3-1 6 1 2 3 3 6 3" fill="none" stroke="url(#tGold)" stroke-width="2.2" stroke-linecap="round"/>
+                            <path d="M34 14h4c2 0 3 3 1 6-1 2-3 3-6 3" fill="none" stroke="url(#tGold)" stroke-width="2.2" stroke-linecap="round"/>
+                            <path d="M14 11h20l-2 12c-1 5-4 8-8 8s-7-3-8-8z" fill="url(#tGold)"/>
+                            <g clip-path="url(#tCupClip)">
+                                <rect class="t-shine" x="-12" y="10" width="9" height="24" fill="rgba(255,255,255,0.55)" transform="skewX(-18)"/>
+                            </g>
+                            <rect x="22" y="31" width="4" height="5" fill="url(#tGold)"/>
+                            <path d="M17 36h14l2 4H15z" fill="#2a2f38" stroke="#e0a82e" stroke-width="1.4"/>
+                            <g class="t-dart">
+                                <line x1="40" y1="7" x2="27" y2="20" stroke="#f4ecdc" stroke-width="2" stroke-linecap="round"/>
+                                <polygon points="25,22 29,20 27,18" fill="#4cd987"/>
+                                <polygon points="38,9 43,7 41,12" fill="#c92a2a"/>
+                            </g>
+                            <circle class="t-star" cx="10" cy="9" r="1.5" fill="#ffe082"/>
+                            <circle class="t-star s2" cx="39" cy="30" r="1.4" fill="#4cd987"/>
+                        </svg>
+                        <div class="wm"><b>TURNIER</b><small>KO &amp; Bracket</small></div>
+                    </div></div>
+                    <p>Turniermodus mit Bracket, Paarungen und Rundenverlauf für Vereins- und Freundesduelle.</p>
+                </div>
+                <div class="module-action">Turnier öffnen <i>→</i></div>
             </a>
 
 <a href="cricket/cricket.html" class="module-card" data-group="multiplayer" style="--c: #ff5a5a;">
@@ -348,6 +411,17 @@
                 <div class="module-action">Modul starten <i>→</i></div>
             </a>
 
+            <a href="snakes/snakes.html" class="module-card" data-group="precision" style="--c: #4cd987;">
+                <div>
+                    <div class="game-logo-slot"><div class="logo">
+                        <svg class="emb" viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="34" rx="8" fill="none" stroke="#4cd987" stroke-width="2.4"/><path d="M16 33V15M24 33V15M16 20h8M16 27h8" stroke="#ffd97d" stroke-width="2.2"/><path d="M31 16c4 4-4 8 0 12s-4 5 0 6" fill="none" stroke="#ff5c5c" stroke-width="2.4" stroke-linecap="round"/></svg>
+                        <div class="wm"><b>SNAKES &amp; LADDERS</b><small>Doubles D1 – Bull</small></div>
+                    </div></div>
+                    <p>Steige über 21 Stufen von D1 bis zum Bullseye auf: 3 Treffer = Leiter hoch, 2 = stehen, 1 oder 0 = Schlange zurück.</p>
+                </div>
+                <div class="module-action">Übung starten <i>→</i></div>
+            </a>
+
             <a href="bob27/bob27.html" class="module-card" data-group="precision" style="--c: #2dd4bf;">
                 <div>
                     <div class="game-logo-slot"><div class="logo">
@@ -394,6 +468,7 @@
                 <div class="module-action">Modul starten <i>→</i></div>
             </a>
 
+            
             <!-- BETA -->
             <a href="BETA/segment/segmenttraining.html" class="module-card" data-group="beta" style="--c: #8ec5ff;">
                 <div>
