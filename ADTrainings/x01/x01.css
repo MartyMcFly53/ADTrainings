@@ -1091,4 +1091,18 @@ body {
     grid-template-columns: 1fr;
   }
 }
-```[cite: 15]
+#chalkboardListUser,
+#chalkboardListBot {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    max-height: none;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+}
+#chalkboardListUser,
+#chalkboardListBot {
+    height: clamp(240px, 48vh, 520px);
+    overflow-y: auto;
+    scroll-behavior: smooth;
+}

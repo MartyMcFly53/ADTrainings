@@ -57,10 +57,12 @@ const gsUiState = {
 let state = {
     phase: "setup",
     bullStep: "user_throw",
+    bullNextStarter: null,
     userBullScore: null,
     botBullScore: null,
 
     waitingForTakeout: false,
+    awaitingLegTakeout: false,
     awaitingEndTakeout: false,
     pendingEndSummary: null,
     lastBoardThrowsCount: 0,
@@ -259,6 +261,7 @@ ws.onmessage = (msg) => {
     if (
         humanThrowsNow &&
         !state.waitingForTakeout &&
+        !state.awaitingLegTakeout &&
         !state.awaitingEndTakeout &&
         !state.turnBusted &&
         state.currentTurnDarts.length < 3
@@ -267,20 +270,22 @@ ws.onmessage = (msg) => {
             while (
                 state.lastBoardThrowsCount < throws.length &&
                 state.currentTurnDarts.length < 3 &&
-                !state.turnBusted
+                !state.turnBusted &&
+                !state.awaitingLegTakeout &&
+                !state.awaitingEndTakeout
             ) {
                 const dart = throws[state.lastBoardThrowsCount];
                 state.lastBoardThrowsCount++;
                 processActiveHumanDart(dart);
             }
-            if (state.waitingForTakeout || state.awaitingEndTakeout) {
+            if (state.waitingForTakeout || state.awaitingLegTakeout || state.awaitingEndTakeout) {
                 updateBoardBadge("takeout", true);
                 return;
             }
         }
     }
 
-    if (state.waitingForTakeout || state.awaitingEndTakeout) {
+    if (state.waitingForTakeout || state.awaitingLegTakeout || state.awaitingEndTakeout) {
         updateBoardBadge("takeout", true);
 
         if (throws.length === 0 && status !== "takeout") {
@@ -295,6 +300,12 @@ ws.onmessage = (msg) => {
                 return;
             }
 
+            if (state.awaitingLegTakeout) {
+                state.awaitingLegTakeout = false;
+                beginNewLeg(state.legStarter, false);
+                return;
+            }
+
             if (state.phase === "bull_off" && state.bullStep === "wdf_takeout") {
                 if (isTwoPlayerMode()) {
                     state.bullStep = "p2_throw";
@@ -303,6 +314,18 @@ ws.onmessage = (msg) => {
                 } else {
                     resolveBotBullOff();
                 }
+                return;
+            }
+
+            if (state.phase === "bull_off" && state.bullStep === "pdc_takeout") {
+                state.bullStep = state.bullNextStarter || "user_throw";
+                state.bullNextStarter = null;
+                document.getElementById("bullUserResult").textContent = "-";
+                document.getElementById("bullBotResult").textContent = "-";
+                document.getElementById("bullOffOutcome").textContent = "";
+                document.getElementById("bullOffInstruction").textContent = state.bullStep === "p2_throw"
+                    ? `Stechen: ${config.p2Name} wirft zuerst 1 Dart auf Bull!`
+                    : "Stechen: Wirf erneut 1 Dart auf das Bullseye!";
                 return;
             }
 
@@ -379,6 +402,7 @@ function pushUndoSnapshot() {
     if (state.phase !== "playing") return;
     const snapshot = JSON.parse(JSON.stringify(state));
     snapshot.waitingForTakeout = false;
+    snapshot.awaitingLegTakeout = false;
     snapshot.awaitingEndTakeout = false;
     snapshot.pendingEndSummary = null;
     userUndoStack.push({
@@ -389,7 +413,7 @@ function pushUndoSnapshot() {
 }
 
 function undoLastUserThrow() {
-    if (state.phase !== "playing") return;
+    if (state.phase !== "playing" || state.awaitingLegTakeout) return;
 
     if (userUndoStack.length > 0) {
         const entry = userUndoStack.pop();
@@ -402,6 +426,7 @@ function undoLastUserThrow() {
         state = prev;
         state.phase = "playing";
         state.waitingForTakeout = false;
+        state.awaitingLegTakeout = false;
         state.awaitingEndTakeout = false;
         state.pendingEndSummary = null;
         state.lastBoardThrowsCount = Math.max(0, keepBoardThrowsCount - 1);
@@ -439,7 +464,7 @@ function undoLastUserThrow() {
 }
 
 function confirmManualTurnAdvance() {
-    if (state.phase !== "playing") return;
+    if (state.phase !== "playing" || state.awaitingLegTakeout) return;
 
     const who = state.activePlayer;
     if (!state.turnBusted && state.currentTurnDarts.length > 0 && state.currentTurnDarts.length < 3) {
@@ -649,6 +674,8 @@ function startX01Match() {
     state.botTotalPoints = 0;
     state.botTotalDarts = 0;
     state.lastBoardThrowsCount = 0;
+    state.awaitingLegTakeout = false;
+    state.awaitingEndTakeout = false;
 
     document.getElementById("setupScreen").style.display = "none";
     const postScreen = document.getElementById("postMatchStatsScreen");
@@ -662,12 +689,29 @@ function startX01Match() {
     }
 }
 
+function evaluateBullDartResult(dart, parsed) {
+    const coords = extractDartCoords(dart, parsed);
+    const distMm = Number((Math.hypot(coords.coordsX, coords.coordsY) * 170).toFixed(1));
+
+    let tag = `${distMm.toFixed(1)} mm`;
+    if (distMm <= 6.35) {
+        tag = `DBULL (${distMm.toFixed(1)} mm)`;
+    } else if (distMm <= 16.0) {
+        tag = `SBULL (${distMm.toFixed(1)} mm)`;
+    } else if (parsed.rawName && parsed.rawName !== "MISS") {
+        tag = `${distMm.toFixed(1)} mm (${parsed.rawName})`;
+    }
+
+    return { distMm, label: tag };
+}
+
 /* ---------- Bull-Off ---------- */
 function startBullOffPhase() {
     state.phase = "bull_off";
     state.bullStep = "user_throw";
     state.userBullScore = null;
     state.botBullScore = null;
+    state.bullNextStarter = null;
     state.waitingForTakeout = false;
 
     document.getElementById("bullOffScreen").style.display = "block";
@@ -681,17 +725,11 @@ function startBullOffPhase() {
 }
 
 function processBullDart(who, dart) {
-    const { num, mult, rawName } = parseDartData(dart);
-    let score = 0;
-    let label = rawName;
-
-    if (num === 25 && mult === 2) { score = 50; label = "BULLSEYE (50)"; }
-    else if (num === 25) { score = 25; label = "SINGLE BULL (25)"; }
-    else if (mult === 1) { score = 10; label = `${rawName} (Single)`; }
-    else { score = 5; label = rawName; }
+    const parsed = parseDartData(dart);
+    const { distMm, label } = evaluateBullDartResult(dart, parsed);
 
     if (who === "user") {
-        state.userBullScore = score;
+        state.userBullScore = distMm;
         document.getElementById("bullUserResult").textContent = label;
 
         if (isTwoPlayerMode()) {
@@ -704,18 +742,19 @@ function processBullDart(who, dart) {
             } else {
                 state.bullStep = "p2_throw";
                 document.getElementById("bullOffInstruction").textContent =
-                    `${config.p2Name}: Wirf jetzt deinen Bull-Off Dart!`;
+                    `${config.p2Name}: Wirf jetzt deinen Bull-Off Dart (Pfeil von Spieler 1 bleibt stecken)!`;
             }
         } else if (config.bullOff === "wdf") {
             state.bullStep = "wdf_takeout";
             state.waitingForTakeout = true;
             updateBoardBadge("takeout", true);
-            document.getElementById("bullOffInstruction").textContent = "WDF-Regel: Bitte deinen Pfeil ziehen, danach wirft der Bot!";
+            document.getElementById("bullOffInstruction").textContent =
+                "WDF-Regel: Bitte deinen Pfeil ziehen, danach wirft der Bot!";
         } else {
             resolveBotBullOff();
         }
     } else {
-        state.botBullScore = score;
+        state.botBullScore = distMm;
         document.getElementById("bullBotResult").textContent = label;
         finishBullOffComparison();
     }
@@ -725,13 +764,21 @@ function resolveBotBullOff() {
     state.bullStep = "bot_throw";
     const skill = Math.min(1, Math.max(0.1, config.botAvg / 100));
     const r = Math.random();
-    let botScore = 10;
-    let botLabel = "Single-Segment";
+    let botMm = 0;
 
-    if (r < skill * 0.24) { botScore = 50; botLabel = "BULLSEYE (50)"; }
-    else if (r < skill * 0.62) { botScore = 25; botLabel = "SINGLE BULL (25)"; }
+    if (r < skill * 0.25) {
+        botMm = Number((Math.random() * 6.35).toFixed(1));
+    } else if (r < skill * 0.6) {
+        botMm = Number((6.4 + Math.random() * 9.6).toFixed(1));
+    } else {
+        botMm = Number((16.5 + (1 - skill) * 45 + Math.random() * 25).toFixed(1));
+    }
 
-    state.botBullScore = botScore;
+    let botLabel = `${botMm.toFixed(1)} mm`;
+    if (botMm <= 6.35) botLabel = `DBULL (${botMm.toFixed(1)} mm)`;
+    else if (botMm <= 16.0) botLabel = `SBULL (${botMm.toFixed(1)} mm)`;
+
+    state.botBullScore = botMm;
     document.getElementById("bullBotResult").textContent = botLabel;
     finishBullOffComparison();
 }
@@ -739,24 +786,39 @@ function resolveBotBullOff() {
 function finishBullOffComparison() {
     const p1Title = isTwoPlayerMode() ? config.p1Name : "Du";
     const p2Title = isTwoPlayerMode() ? config.p2Name : "Der Bot";
+    const diffMm = Math.abs(state.userBullScore - state.botBullScore);
 
-    if (state.userBullScore === state.botBullScore) {
-        document.getElementById("bullOffOutcome").textContent = "Gleichstand! Nochmal ausbullen...";
-        setTimeout(() => {
-            state.bullStep = "user_throw";
+    if (diffMm < 3.0) {
+        document.getElementById("bullOffOutcome").textContent =
+            `Differenz nur ${diffMm.toFixed(1)} mm (< 3.0 mm) – Stechen!`;
+
+        if (config.bullOff === "pdc") {
+            state.bullStep = "pdc_takeout";
+            state.bullNextStarter = isTwoPlayerMode() ? "p2_throw" : "user_throw";
             state.waitingForTakeout = true;
-            document.getElementById("bullUserResult").textContent = "-";
-            document.getElementById("bullBotResult").textContent = "-";
-            document.getElementById("bullOffInstruction").textContent = `Stechen: ${p1Title} wirft erneut 1 Dart auf Bull!`;
-        }, 1600);
+            updateBoardBadge("takeout", true);
+            document.getElementById("bullOffInstruction").textContent =
+                "PDC-Regel: Bitte Pfeile ziehen für das Stechen!";
+        } else {
+            setTimeout(() => {
+                state.bullStep = "user_throw";
+                state.userBullScore = null;
+                state.botBullScore = null;
+                state.waitingForTakeout = false;
+                document.getElementById("bullUserResult").textContent = "-";
+                document.getElementById("bullBotResult").textContent = "-";
+                document.getElementById("bullOffInstruction").textContent =
+                    `Stechen: ${p1Title} wirft erneut 1 Dart auf Bull!`;
+            }, 1500);
+        }
         return;
     }
 
-    const p1Won = state.userBullScore > state.botBullScore;
+    const p1Won = state.userBullScore < state.botBullScore;
     state.legStarter = p1Won ? "user" : "bot";
     document.getElementById("bullOffOutcome").textContent = p1Won
-        ? `${p1Title} gewinnt das Ausbullen und wirft an!`
-        : `${p2Title} gewinnt das Ausbullen und beginnt!`;
+        ? `${p1Title} ist näher dran (${state.userBullScore.toFixed(1)} mm vs. ${state.botBullScore.toFixed(1)} mm) und beginnt!`
+        : `${p2Title} ist näher dran (${state.botBullScore.toFixed(1)} mm vs. ${state.userBullScore.toFixed(1)} mm) und beginnt!`;
 
     setTimeout(() => {
         document.getElementById("bullOffScreen").style.display = "none";
@@ -771,6 +833,7 @@ function beginNewLeg(starter, requireInitialTakeout = false) {
     state.phase = "playing";
     state.activePlayer = config.opponentType === "solo" ? "user" : starter;
     state.roundNumber = 1;
+    state.awaitingLegTakeout = false;
 
     currentLegRecord = createLegDetailSkeleton(state.legNumber, state.activePlayer);
 
@@ -1133,7 +1196,7 @@ function pushChalkRow(who, pointsText, scoreAfter, dartsTotal, isFinish) {
 
 /* ---------- Pfeilkorrektur ---------- */
 function openCorrection(idx) {
-    const canEdit = state.phase === "playing" && (
+    const canEdit = state.phase === "playing" && !state.awaitingLegTakeout && (
         state.activePlayer === "user" || (isTwoPlayerMode() && state.activePlayer === "bot")
     );
     if (!canEdit) return;
@@ -1310,7 +1373,7 @@ function formatPointsAsDartLabel(pts, isDoubleFinish = false) {
 }
 
 function executeBotTurn() {
-    if (state.phase !== "playing" || state.activePlayer !== "bot" || isTwoPlayerMode() || state.waitingForTakeout) return;
+    if (state.phase !== "playing" || state.activePlayer !== "bot" || isTwoPlayerMode() || state.waitingForTakeout || state.awaitingLegTakeout) return;
 
     const needsDoubleOut = config.inOutMode === "double_out" || config.inOutMode === "double_in_out";
 
@@ -1541,13 +1604,20 @@ function handleLegWon(winner, byRoundLimit = false) {
     state.legStarter = config.opponentType === "solo" ? "user" : (state.legStarter === "user" ? "bot" : "user");
     const winnerLabel = getPlayerLabel(winner);
     const infoText = byRoundLimit ? "Rundenlimit erreicht!" : `${winnerLabel} checkt das Leg!`;
-    document.getElementById("turnStatusMessage").textContent = `${infoText} Nächstes Leg startet...`;
 
-    const needsTakeoutBeforeNextLeg = !byRoundLimit && (winner === "user" || isTwoPlayerMode());
-
-    setTimeout(() => {
-        beginNewLeg(state.legStarter, needsTakeoutBeforeNextLeg);
-    }, 1300);
+    const needsTakeoutBeforeNextLeg = !byRoundLimit && (winner === "user" || isTwoPlayerMode() || state.lastBoardThrowsCount > 0);
+    if (needsTakeoutBeforeNextLeg) {
+        state.awaitingLegTakeout = true;
+        state.waitingForTakeout = true;
+        updateBoardBadge("takeout", true);
+        document.getElementById("turnStatusMessage").textContent =
+            `${infoText} Bitte Pfeile ziehen – danach startet das nächste Leg!`;
+    } else {
+        document.getElementById("turnStatusMessage").textContent = `${infoText} Nächstes Leg startet...`;
+        setTimeout(() => {
+            beginNewLeg(state.legStarter, false);
+        }, 1300);
+    }
 }
 
 function formatDurationMs(ms) {
@@ -2448,7 +2518,7 @@ function updateScoreboardUI() {
         }
     }
 
-    const canEditSlot = state.phase === "playing" && (
+    const canEditSlot = state.phase === "playing" && !state.awaitingLegTakeout && (
         state.activePlayer === "user" || (isTwoPlayerMode() && state.activePlayer === "bot")
     );
 
@@ -2462,7 +2532,7 @@ function updateScoreboardUI() {
 
     const undoBtn = document.getElementById("undoLastDartBtn");
     if (undoBtn) {
-        const canUndo = state.phase === "playing" && (
+        const canUndo = state.phase === "playing" && !state.awaitingLegTakeout && (
             userUndoStack.length > 0 ||
             state.currentTurnDarts.length > 0 ||
             state.chalkUserRows.length > 0 ||
@@ -2473,7 +2543,7 @@ function updateScoreboardUI() {
 
     const nextBtn = document.getElementById("manualNextBtn");
     if (nextBtn) {
-        nextBtn.style.display = state.phase === "playing" ? "inline-flex" : "none";
+        nextBtn.style.display = (state.phase === "playing" && !state.awaitingLegTakeout) ? "inline-flex" : "none";
     }
 
     renderChalkboard();
@@ -2509,6 +2579,11 @@ function renderChalkboard() {
     const botList = document.getElementById("chalkboardListBot");
     if (userList) userList.innerHTML = buildChalkTableHtml(state.chalkUserRows);
     if (botList) botList.innerHTML = buildChalkTableHtml(state.chalkBotRows);
+
+    requestAnimationFrame(() => {
+        if (userList) userList.scrollTop = userList.scrollHeight;
+        if (botList) botList.scrollTop = botList.scrollHeight;
+    });
 }
 
 function abortMatch() {

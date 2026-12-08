@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>X01 Tour Championship – Offline Bot Turnier</title>
+  <link rel="stylesheet" href="turnier.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <h1>X01 TOUR CHAMPIONSHIP</h1>
+      <p class="subtitle">501 DOUBLE OUT • EUROPEAN TOUR • GRAND SLAM • SET-WM • COMIC PLAYER CARDS</p>
+
+      <div class="header-actions">
+        <span id="boardStatusBadge" class="status-ready">Board: Verbinde...</span>
+        <button type="button" class="hdr-btn" onclick="openRosterModal()">Spielerkarten &amp; Bots</button>
+        <button type="button" class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
+        <button type="button" class="hdr-btn" onclick="changeBoardIp()">IP</button>
+        <a href="../x01.html" class="hdr-btn">Zu X01</a>
+        <a href="../../index.html" class="hdr-btn">Startseite</a>
+      </div>
+
+    <!-- =====================================================
+         1. TURNIER-SETUP & SPIELERKARTEN-VORSCHAU
+    ====================================================== -->
+    <section id="tourSetupScreen" class="card">
+      <div id="resumeTourBanner" class="resume-banner" style="display: none;">
+        <div>
+          <strong style="color: var(--accent-gold);">Laufendes Turnier gefunden!</strong>
+          <div id="resumeTourText" style="font-size: 15px; color: var(--cream-dim);"></div>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="next-turn-btn" onclick="resumeSavedTournament()">Turnier fortsetzen</button>
+          <button type="button" class="hdr-btn" onclick="discardSavedTournament()">Verwerfen</button>
+        </div>
+      </div>
+
+      <div class="sec-label">1. TURNIER-FORMAT (ECHTE TOUR-STRUKTUREN)</div>
+      <div class="format-grid">
+        <div class="choice-tile selected" data-format="et_ko" onclick="selectTourFormat('et_ko', this)">
+          <div class="tile-badge">16 SPIELER • KO</div>
+          <div class="tile-title">EUROPEAN TOUR</div>
+          <div class="tile-sub">Achtelfinale (Ft3) → Viertelfinale (Ft4) → Halbfinale (Ft5) → Finale (Ft6)</div>
+        </div>
+
+        <div class="choice-tile" data-format="grand_slam" onclick="selectTourFormat('grand_slam', this)">
+          <div class="tile-badge">4 GRUPPEN + KO</div>
+          <div class="tile-title">GRAND SLAM</div>
+          <div class="tile-sub">4 Gruppen à 4 Spieler (Ft3) • Top 2 je Gruppe im Viertelfinale → Finale (Ft6)</div>
+        </div>
+
+        <div class="choice-tile" data-format="wc_sets" onclick="selectTourFormat('wc_sets', this)">
+          <div class="tile-badge">16 SPIELER • SETS</div>
+          <div class="tile-title">WORLD CHAMPIONSHIP</div>
+          <div class="tile-sub">Set-Modus (à First to 3 Legs): AF (Ft2) → VF (Ft3) → HF (Ft4) → Finale (Ft5)</div>
+        </div>
+      </div>
+
+      <div class="sec-label">2. SCHWIERIGKEITSSTUFE DES TEILNEHMERFELDS</div>
+      <div class="format-grid">
+        <div class="choice-tile selected" data-diff="amateur" onclick="selectDifficulty('amateur', this)">
+          <div class="tile-title">CHALLENGER / AMATEUR</div>
+          <div class="tile-sub">Bot-Feld von ~38 bis ~56 AVG</div>
+        </div>
+
+        <div class="choice-tile" data-diff="pro" onclick="selectDifficulty('pro', this)">
+          <div class="tile-title">PRO TOUR CARD</div>
+          <div class="tile-sub">Bot-Feld von ~55 bis ~75 AVG</div>
+        </div>
+
+        <div class="choice-tile" data-diff="premier" onclick="selectDifficulty('premier', this)">
+          <div class="tile-title">PREMIER LEAGUE</div>
+          <div class="tile-sub">Bot-Feld von ~74 bis ~96 AVG</div>
+        </div>
+      </div>
+
+      <div class="sec-label">3. DEIN PROFIL &amp; DISTANZ-FAKTOR</div>
+      <div class="inline-settings">
+        <label>Dein Name:
+          <input type="text" id="humanNameInput" value="DU" maxlength="18" style="width: 170px;">
+        </label>
+        <label>Dein Spitzname:
+          <input type="text" id="humanNickInput" value="THE CONTENDER" maxlength="22" style="width: 210px;">
+        </label>
+        <label>Turnier-Länge:
+          <select id="lengthScaleSelect">
+            <option value="short">Kompakt (2–4 Legs)</option>
+            <option value="standard" selected>Tour-Standard (3–6 Legs)</option>
+            <option value="long">Major-Lang (4–8 Legs)</option>
+          </select>
+        </label>
+        <label>Order of Merit Preisgeld:
+          <strong id="careerPrizeDisplay" style="color: var(--accent-gold); font-size: 19px;">£0</strong>
+        </label>
+      </div>
+
+      <div class="sec-label">TEILNEHMERFELD &amp; SPIELERKARTEN (16 TOUR-CARDS)</div>
+      <div id="setupCardsPreview" class="cards-preview-grid"></div>
+
+      <button type="button" class="start-btn" onclick="createAndStartTournament()">NEUES TURNIER STARTEN</button>
+    </section>
+
+    <!-- =====================================================
+         2. TURNIER-HUB (GRUPPENTABELLEN & KO-TURNIERBAUM)
+    ====================================================== -->
+    <section id="tourHubScreen" style="display: none;">
+      <div class="card tour-top-bar">
+        <div style="text-align: left;">
+          <div id="hubTourTitle" class="hub-title">EUROPEAN TOUR</div>
+          <div id="hubTourSub" style="font-size: 15px; color: var(--cream-dim);">Achtelfinale • 501 Double Out</div>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="hdr-btn" onclick="openRosterModal()">Spielerkarten ansehen</button>
+          <button type="button" class="hdr-btn" style="border-color: var(--accent-red); color: #ff8585;" onclick="abortTournament()">Turnier abbrechen</button>
+        </div>
+      </div>
+
+      <!-- Nächstes anstehendes Match / Aktionskarte -->
+      <div id="nextMatchHeroCard" class="card next-match-card"></div>
+
+      <!-- Gruppenphase (nur bei Grand Slam) -->
+      <div id="groupsSection" class="card" style="display: none;">
+        <div class="sec-label" style="color: var(--accent-gold);">GRUPPENPHASE (TOP 2 JE GRUPPE KOMMEN INS VIERTELFINALE)</div>
+        <div id="groupsGrid" class="groups-grid"></div>
+      </div>
+
+      <!-- KO-Turnierbaum -->
+      <div id="bracketSection" class="card">
+        <div class="sec-label" style="color: var(--accent-gold);">KO-TURNIERBAUM</div>
+        <div id="bracketContainer" class="bracket-wrapper"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         3. BULL-OFF (PDC REGEL MIT < 3.0 MM STECHEN)
+    ====================================================== -->
+    <section id="bullOffScreen" class="card" style="display: none;">
+      <div class="sec-label" style="text-align: center; color: var(--accent-gold);">PDC AUS-BULLEN VOR DEM TURNIERMATCH</div>
+      <h2 id="bullOffInstruction" style="margin: 10px 0 20px; font-size: 24px;">Wirf 1 Dart auf das Bullseye!</h2>
+
+      <div class="bull-cards-row">
+        <div id="bullCardUser" class="bull-player-box"></div>
+        <div class="bull-vs-badge">VS</div>
+        <div id="bullCardBot" class="bull-player-box"></div>
+      </div>
+
+      <div id="bullOffOutcome" style="margin-top: 18px; font-size: 20px; font-weight: 700; color: var(--accent-green-bright);"></div>
+    </section>
+
+    <!-- =====================================================
+         4. LIVE TURNIER-MATCH (X01 ENGINE + PLAYER CARDS)
+    ====================================================== -->
+    <section id="matchInterface" style="display: none;">
+      <div class="card match-banner-bar">
+        <div id="matchRoundBadge" style="font-weight: 700; color: var(--accent-gold);">ACHTELFINALE • FIRST TO 3 LEGS</div>
+        <div id="roundCounterInfo" style="color: var(--cream-dim);">Runde 1</div>
+      </div>
+
+      <div class="match-stage">
+        <!-- Chalkboard Links (User) -->
+        <div class="side-chalkboard">
+          <div class="cb-head">
+            <span>Punkte</span>
+            <span>Score</span>
+            <span></span>
+          </div>
+          <div id="chalkboardListUser" class="cb-body"></div>
+          <div id="chalkFootUser" class="cb-foot"></div>
+        </div>
+
+        <!-- Spieler 1 Panel (Du) -->
+        <div id="panelUser" class="player-panel active-turn">
+          <div>
+            <div id="userCardHeader" class="live-card-header"></div>
+            <div class="match-badges" style="justify-content: center; margin-top: 8px;">
+              <span id="userSetsBadge" class="m-badge" style="display: none;">Sets: 0</span>
+              <span id="userLegsBadge" class="m-badge">Legs: 0</span>
+            </div>
+          </div>
+
+          <div>
+            <div id="userScore" class="remaining-score">501</div>
+            <div id="userCheckoutHint" class="checkout-hint"></div>
+            <div class="player-spacer-strip"></div>
+          </div>
+
+          <div class="mini-stats-4">
+            <div>Match AVG<strong id="userMatchAvg">0.0</strong></div>
+            <div>Leg AVG<strong id="userLegAvg">0.0</strong></div>
+            <div>Darts<strong id="userDarts">0</strong></div>
+            <div>Letzte<strong id="userLastTurn">-</strong></div>
+          </div>
+        </div>
+
+        <!-- Spieler 2 Panel (Tour-Bot) -->
+        <div id="panelBot" class="player-panel">
+          <div>
+            <div id="botCardHeader" class="live-card-header"></div>
+            <div class="match-badges" style="justify-content: center; margin-top: 8px;">
+              <span id="botSetsBadge" class="m-badge" style="display: none;">Sets: 0</span>
+              <span id="botLegsBadge" class="m-badge">Legs: 0</span>
+            </div>
+          </div>
+
+          <div>
+            <div id="botScore" class="remaining-score">501</div>
+            <div id="botCheckoutHint" class="checkout-hint"></div>
+            <div id="botDartsStrip" class="bot-darts-strip">
+              <span id="botDart1" class="bot-dart-pill">-</span>
+              <span id="botDart2" class="bot-dart-pill">-</span>
+              <span id="botDart3" class="bot-dart-pill">-</span>
+            </div>
+          </div>
+
+          <div class="mini-stats-3">
+            <div>3-Dart-Avg<strong id="botAvg">0.0</strong></div>
+            <div>Darts<strong id="botDarts">0</strong></div>
+            <div>Letzte<strong id="botLastTurn">-</strong></div>
+          </div>
+        </div>
+
+        <!-- Chalkboard Rechts (Bot) -->
+        <div class="side-chalkboard">
+          <div class="cb-head">
+            <span>Punkte</span>
+            <span>Score</span>
+            <span></span>
+          </div>
+          <div id="chalkboardListBot" class="cb-body"></div>
+          <div id="chalkFootBot" class="cb-foot"></div>
+        </div>
+      </div>
+
+      <!-- Aktuelle Aufnahme & Steuerung -->
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div class="sec-label" style="margin-bottom: 0;">AKTUELLE AUFNAHME (ANKLICKEN ZUM KORRIGIEREN / NACHTRAGEN)</div>
+          <div id="turnStatusMessage" style="font-size: 16px; font-weight: 700; color: var(--accent-green-bright);">Dein Zug – wirf deine 3 Darts</div>
+        </div>
+
+        <div class="throws-row">
+          <div id="throwBox1" class="throw-box editable" onclick="openCorrection(0)">
+            <div style="font-size: 13px; color: var(--cream-dim);">PFEIL 1</div>
+            <div id="throw1" style="font-size: 26px; font-weight: 700; margin-top: 4px;">-</div>
+          </div>
+          <div id="throwBox2" class="throw-box editable" onclick="openCorrection(1)">
+            <div style="font-size: 13px; color: var(--cream-dim);">PFEIL 2</div>
+            <div id="throw2" style="font-size: 26px; font-weight: 700; margin-top: 4px;">-</div>
+          </div>
+          <div id="throwBox3" class="throw-box editable" onclick="openCorrection(2)">
+            <div style="font-size: 13px; color: var(--cream-dim);">PFEIL 3</div>
+            <div id="throw3" style="font-size: 26px; font-weight: 700; margin-top: 4px;">-</div>
+          </div>
+        </div>
+
+        <div class="turn-controls-bar">
+          <button type="button" id="undoLastDartBtn" class="hdr-btn" onclick="undoLastUserThrow()">↩ Zurück zum letzten Wurf</button>
+          <button type="button" id="manualNextBtn" class="next-turn-btn" onclick="confirmManualTurnAdvance()">WEITER →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         5. TURNIER-ABSCHLUSS / SIEGEREHRUNG
+    ====================================================== -->
+    <section id="tourFinishScreen" class="card" style="display: none;">
+      <div class="sec-label" style="text-align: center; color: var(--accent-gold);">TURNIER BEENDET</div>
+      <h2 id="tourChampionTitle" style="font-family: 'Cinzel', serif; font-size: 36px; margin: 10px 0;">CHAMPION</h2>
+      <div id="tourChampionCardWrap" style="max-width: 440px; margin: 18px auto;"></div>
+      <div id="tourSummaryStats" class="summary-grid" style="max-width: 780px; margin: 20px auto;"></div>
+      <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 20px;">
+        <button type="button" class="next-turn-btn" onclick="backToTourHub()">Turnierbaum ansehen</button>
+        <button type="button" class="start-btn" style="margin: 0;" onclick="resetToTourSetup()">Neues Turnier starten</button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Pfeilkorrektur-Modal -->
+  <div id="corrModal" class="modal-bg" onclick="if (event.target === this) closeCorrection()">
+    <div class="modal-card">
+      <h3 id="corrModalTitle" style="margin-bottom: 10px;">PFEIL KORRIGIEREN</h3>
+      <div id="corrNumGrid" class="corr-num-grid"></div>
+      <div id="corrMultRow" class="corr-mult-row"></div>
+      <button type="button" class="hdr-btn" style="margin-top: 16px;" onclick="closeCorrection()">Abbrechen</button>
+    </div>
+  </div>
+
+  <!-- Spielerkarten & Bot-Editor Modal -->
+  <div id="rosterModal" class="modal-bg" onclick="if (event.target === this) closeRosterModal()">
+    <div class="modal-card" style="max-width: 1180px; max-height: 90vh; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+        <h3 style="font-family: 'Cinzel', serif; font-size: 26px;">TOUR SPIELERKARTEN (LOKAL ANPASSBAR)</h3>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="hdr-btn" onclick="resetBotRosterDefaults()">Standard-Bots wiederherstellen</button>
+          <button type="button" class="next-turn-btn" onclick="saveBotRosterEdits()">Speichern &amp; Schließen</button>
+        </div>
+      </div>
+      <div id="rosterEditorGrid" class="roster-editor-grid"></div>
+    </div>
+  </div>
+
+  <script src="turnier.js"></script>
+</body>
+</html>

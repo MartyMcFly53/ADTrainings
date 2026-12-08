@@ -92,10 +92,25 @@
       flex-wrap: wrap;
       gap: 16px;
       text-align: left;
+      cursor: pointer;
+      transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
+    }
+    .stat-row:hover {
+      background: #1b1f26;
+      border-color: var(--accent-gold);
+      transform: translateY(-1px);
     }
     .stat-row.win { border-left: 5px solid #4cd987; }
     .stat-row.loss { border-left: 5px solid #c92a2a; }
     .stat-row.solo { border-left: 5px solid #5ea8ff; }
+
+    .match-open-hint {
+      display: inline-block;
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-green-bright);
+    }
 
     .chart-wrap {
       margin-top: 18px;
@@ -116,6 +131,336 @@
       width: 100%;
       height: 260px;
       display: block;
+    }
+
+    /* ---------- Match-Detail-Modal (Endgame-Ansicht) ---------- */
+    .match-detail-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 8, 10, 0.88);
+      z-index: 1000;
+      display: none;
+      overflow-y: auto;
+      padding: 24px 16px;
+    }
+    .match-detail-modal.open {
+      display: block;
+    }
+    .match-detail-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .gs-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .gs-meta-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      text-align: left;
+    }
+    .gs-meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .gs-meta-item span {
+      font-size: 11px;
+      color: var(--cream-dim);
+      text-transform: uppercase;
+    }
+    .gs-meta-item strong {
+      font-size: 14px;
+      color: var(--cream);
+    }
+    .gs-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .gs-leg-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .gs-leg-tab {
+      background: var(--panel);
+      color: var(--cream);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .gs-leg-tab.active {
+      background: var(--accent-green);
+      border-color: var(--accent-green-bright);
+      color: #ffffff;
+    }
+    .gs-main-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 16px;
+      align-items: start;
+      text-align: left;
+    }
+    @media (max-width: 980px) {
+      .gs-main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .gs-players-head {
+      display: grid;
+      grid-template-columns: 1fr 92px 1fr;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .gs-players-head.solo-head {
+      grid-template-columns: 1fr 120px;
+    }
+    .gs-p-badge {
+      background: var(--panel-elev);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .gs-p-badge.p1 {
+      color: var(--accent-gold);
+      border-color: rgba(224, 168, 46, 0.45);
+    }
+    .gs-p-badge.p2 {
+      color: #93c5fd;
+      border-color: rgba(147, 197, 253, 0.4);
+    }
+    .gs-metric-row {
+      display: grid;
+      grid-template-columns: 1fr 118px 1fr;
+      align-items: center;
+      padding: 7px 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 13px;
+    }
+    .gs-metric-row.solo-row {
+      grid-template-columns: 1fr 120px;
+    }
+    .gs-m-val {
+      font-weight: 700;
+      text-align: center;
+    }
+    .gs-m-val.p1 { color: var(--accent-gold); }
+    .gs-m-val.p2 { color: var(--cream); }
+    .gs-m-label {
+      font-size: 12px;
+      color: var(--cream-dim);
+      text-align: center;
+    }
+    .gs-breakdown-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .gs-breakdown-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cream);
+      margin-bottom: 10px;
+    }
+    .gs-bd-row {
+      display: grid;
+      grid-template-columns: 1fr 44px 1fr;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 13px;
+    }
+    .gs-bd-side {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 6px;
+    }
+    .gs-bd-side.p1 .gs-bd-pts { color: var(--accent-gold); font-weight: 700; }
+    .gs-bd-side.p2 .gs-bd-pts { color: #93c5fd; font-weight: 700; }
+    .gs-bd-rem { color: var(--cream); font-weight: 700; }
+    .gs-bd-round {
+      text-align: center;
+      font-size: 12px;
+      color: var(--cream-dim);
+      font-weight: 700;
+    }
+    .gs-starter-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(30, 130, 76, 0.25);
+      border: 1px solid var(--accent-green-bright);
+      color: var(--accent-green-bright);
+    }
+    .gs-right-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .gs-subtabs,
+    .gs-view-toggle {
+      display: flex;
+      gap: 4px;
+      background: var(--panel-elev);
+      padding: 4px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+    .gs-subtab,
+    .gs-mode-btn {
+      background: transparent;
+      color: var(--cream-dim);
+      border: none;
+      border-radius: 5px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .gs-subtab.active,
+    .gs-mode-btn.active {
+      background: var(--accent-green);
+      color: #ffffff;
+    }
+    .gs-boards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .gs-boards-grid.solo-boards {
+      grid-template-columns: minmax(260px, 380px);
+      justify-content: center;
+    }
+    @media (max-width: 680px) {
+      .gs-boards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .gs-board-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .gs-board-player-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .gs-board-player-title.p1 { color: var(--accent-gold); }
+    .gs-board-player-title.p2 { color: #93c5fd; }
+    .gs-board-canvas {
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 1 / 1;
+      display: block;
+    }
+    .gs-board-note {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--cream-dim);
+    }
+    .gs-score-bar-item {
+      margin-bottom: 14px;
+    }
+    .gs-score-bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--cream-dim);
+      margin-bottom: 5px;
+    }
+    .gs-score-track,
+    .gs-score-track-dual {
+      background: var(--panel-elev);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      height: 15px;
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+      padding: 1px;
+    }
+    .gs-score-fill.p1 {
+      background: var(--accent-gold);
+      border-radius: 4px;
+    }
+    .gs-score-fill.p2 {
+      background: #3b82f6;
+      border-radius: 4px;
+    }
+    .gs-chart-box {
+      background: var(--panel-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .gs-prog-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .gs-prog-nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--accent-green-bright);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+    .gs-prog-nav-btn:disabled {
+      color: var(--cream-dim);
+      opacity: 0.35;
+      cursor: default;
+    }
+    .gs-prog-canvas {
+      width: 100%;
+      height: 270px;
+      display: block;
+    }
+    .gs-prog-legend {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--cream-dim);
+    }
+    .gs-leg-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 6px;
+      vertical-align: middle;
     }
   </style>
 </head>
@@ -158,14 +503,86 @@
       </div>
     </section>
 
-    <div class="sec-label" style="margin-bottom: 10px;">GESPIELTE MATCHES &amp; SOLO-SESSIONS (ALLE VARIANTEN)</div>
+    <div class="sec-label" style="margin-bottom: 10px;">GESPIELTE MATCHES &amp; SOLO-SESSIONS (KLICKEN FÜR AUSWERTUNG &amp; HEATMAP)</div>
     <div id="matchHistoryList"></div>
 
   </div>
 
+  <!-- Gespeicherte Endgame-Auswertung für ausgewähltes Match -->
+  <div id="savedMatchDetailModal" class="match-detail-modal" onclick="if (event.target === this) closeSavedMatchDetail()">
+    <div class="match-detail-inner">
+      <div class="card gs-header-bar">
+        <div class="gs-meta-list" id="smMetaList"></div>
+        <div class="gs-header-actions">
+          <button type="button" class="hdr-btn" onclick="closeSavedMatchDetail()">Schließen</button>
+        </div>
+      </div>
+
+      <div class="gs-leg-tabs" id="smLegTabs"></div>
+
+      <div class="gs-main-grid">
+        <div class="card">
+          <div class="sec-label" id="smLeftTitle">STATISTIKEN FÜR ALLE LEGS</div>
+          <div class="gs-players-head" id="smPlayersHead"></div>
+          <div id="smMetricsTable"></div>
+          <div id="smLegBreakdownWrap" style="display: none;"></div>
+        </div>
+
+        <div class="card">
+          <div class="gs-right-topbar">
+            <div class="gs-subtabs" id="smSubTabs">
+              <button type="button" class="gs-subtab active" onclick="switchSmRightTab('throws', this)">Würfe</button>
+              <button type="button" class="gs-subtab" onclick="switchSmRightTab('scoring', this)">Scoring</button>
+              <button type="button" class="gs-subtab" onclick="switchSmRightTab('progression', this)">Verlauf</button>
+            </div>
+
+            <div class="gs-view-toggle" id="smHeatmapModeToggle">
+              <button type="button" class="gs-mode-btn active" onclick="switchSmHeatmapMode('heatmap', this)">Wärmekarte</button>
+              <button type="button" class="gs-mode-btn" onclick="switchSmHeatmapMode('points', this)">Trefferpunkte</button>
+            </div>
+          </div>
+
+          <div id="smTabThrows">
+            <div class="gs-boards-grid" id="smBoardsGrid"></div>
+            <div class="gs-board-note" id="smBoardNote"></div>
+          </div>
+
+          <div id="smTabScoring" style="display: none;">
+            <div id="smScoringContent"></div>
+          </div>
+
+          <div id="smTabProgression" style="display: none;">
+            <div class="gs-chart-box">
+              <div class="gs-prog-nav" id="smProgNav" style="display: none;">
+                <button type="button" class="gs-prog-nav-btn" id="smPrevLegBtn" onclick="stepSmLeg(-1)">&lt; Vorheriges Leg</button>
+                <strong id="smProgressionTitle" style="font-size: 14px; color: var(--cream);">Leg 1</strong>
+                <button type="button" class="gs-prog-nav-btn" id="smNextLegBtn" onclick="stepSmLeg(1)">Nächstes Leg &gt;</button>
+              </div>
+              <div id="smProgressionAllTitle" class="sec-label" style="margin-bottom: 10px; color: var(--accent-gold);">
+                3-DART-AVERAGE PRO LEG IM MATCH
+              </div>
+              <canvas id="smProgressionCanvas" class="gs-prog-canvas"></canvas>
+              <div class="gs-prog-legend" id="smProgLegend"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
+    const DARTBOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+
     let all501Legs = [];
     let currentLimit = 100;
+    let matchHistoryCache = [];
+
+    const smUiState = {
+      entry: null,
+      selectedLeg: "all",
+      rightTab: "throws",
+      boardMode: "heatmap"
+    };
 
     function load501Legs() {
       const legHistory = JSON.parse(localStorage.getItem("x01LegHistory") || "[]");
@@ -184,6 +601,10 @@
     window.addEventListener("resize", () => {
       if (all501Legs.length > 0) {
         renderDailyAvgChart(all501Legs.slice(-currentLimit));
+      }
+      const modal = document.getElementById("savedMatchDetailModal");
+      if (modal && modal.classList.contains("open") && smUiState.entry) {
+        renderSavedMatchView();
       }
     });
 
@@ -423,34 +844,103 @@
       renderDailyAvgChart(slice);
     }
 
+    function normalizeMatchForDetail(g) {
+      const hasDetail = Array.isArray(g.legsDetail) && g.legsDetail.length > 0;
+      const legsDetail = hasDetail
+        ? g.legsDetail
+        : [{
+            legNumber: 1,
+            starter: "user",
+            winner: g.won === false ? "bot" : "user",
+            user: {
+              darts: Number(g.userDarts || 0),
+              points: Number(g.userPoints || Math.round(((Number(g.userAvg || 0) / 3) * Number(g.userDarts || 0)))),
+              first9Darts: Math.min(9, Number(g.userDarts || 0)),
+              first9Points: Math.min(Number(g.userPoints || 0), Math.round((Number(g.userAvg || 0) / 3) * Math.min(9, Number(g.userDarts || 0)))),
+              checkoutAttempts: g.won ? 1 : 0,
+              checkoutHits: g.won ? 1 : 0,
+              highestFinish: Number(g.bestCheckout || 0),
+              count60Plus: Number(g.count100Plus || 0),
+              count80Plus: Number(g.count140Plus || 0),
+              count100Plus: Number(g.count100Plus || 0),
+              count140Plus: Number(g.count140Plus || 0),
+              count180: Number(g.count180 || 0),
+              won: Boolean(g.won),
+              throws: [],
+              turns: []
+            },
+            bot: {
+              darts: 0,
+              points: 0,
+              first9Darts: 0,
+              first9Points: 0,
+              checkoutAttempts: 0,
+              checkoutHits: 0,
+              highestFinish: 0,
+              count60Plus: 0,
+              count80Plus: 0,
+              count100Plus: 0,
+              count140Plus: 0,
+              count180: 0,
+              won: g.won === false,
+              throws: [],
+              turns: []
+            }
+          }];
+
+      return {
+        ...g,
+        startPoints: Number(g.startPoints || 501),
+        inOutMode: g.inOutMode || "double_out",
+        matchMode: g.matchMode || "off",
+        targetLegs: Number(g.targetLegs || 1),
+        targetSets: Number(g.targetSets || 1),
+        isSolo: Boolean(g.isSolo),
+        p1Name: g.p1Name || "DU",
+        p2Name: g.p2Name || g.opponent || "BOT",
+        date: g.date || new Date(g.timestamp || Date.now()).toLocaleString("de-DE"),
+        durationFormatted: g.durationFormatted || "-",
+        resultText: g.resultText || (g.isSolo ? `${legsDetail.length} Leg(s)` : (g.won ? "Sieg" : "Niederlage")),
+        legsDetail
+      };
+    }
+
     function renderMatchList() {
       const list = document.getElementById("matchHistoryList");
       list.innerHTML = "";
-      const history = JSON.parse(localStorage.getItem("x01MatchHistory") || "[]");
+      matchHistoryCache = JSON.parse(localStorage.getItem("x01MatchHistory") || "[]");
 
-      if (history.length === 0) {
+      if (matchHistoryCache.length === 0) {
         list.innerHTML = "<div class='card' style='color: var(--cream-dim);'>Noch keine abgeschlossenen X01-Matches gespeichert.</div>";
         return;
       }
 
-      const reversed = [...history].reverse();
-      reversed.forEach(g => {
+      for (let idx = matchHistoryCache.length - 1; idx >= 0; idx--) {
+        const g = matchHistoryCache[idx];
         const row = document.createElement("div");
         const statusClass = g.isSolo ? "solo" : (g.won ? "win" : "loss");
         const outcomeLabel = g.isSolo ? "SOLO" : (g.won ? "SIEG" : "NIEDERLAGE");
         const modeLabel = (g.inOutMode || "double_out").replaceAll("_", " ").toUpperCase();
+        const hasHeatmapData = Array.isArray(g.legsDetail) && g.legsDetail.some(
+          l => (l.user && Array.isArray(l.user.throws) && l.user.throws.length > 0) ||
+               (l.bot && Array.isArray(l.bot.throws) && l.bot.throws.length > 0)
+        );
 
         row.className = "stat-row " + statusClass;
+        row.onclick = () => openSavedMatchDetail(idx);
         row.innerHTML = `
           <div>
             <div style="font-size: 12px; color: var(--cream-dim); margin-bottom: 4px;">
-              ${g.date || "-"} • ${g.startPoints || 501} (${modeLabel})
+              ${g.date || "-"} • ${g.startPoints || 501} (${modeLabel})${g.durationFormatted ? ` • ${g.durationFormatted}` : ""}
             </div>
             <div style="font-size: 18px; font-weight: 700; color: var(--cream);">
               ${outcomeLabel} (${g.resultText || "-"}) • ${g.opponent || "-"}
             </div>
             <div style="font-size: 13px; color: var(--cream-dim); margin-top: 4px;">
               Checkout-Quote: ${Number(g.checkoutPct || 0).toFixed(1)}% • 100+: ${g.count100Plus || 0} • 140+: ${g.count140Plus || 0} • 180er: ${g.count180 || 0} • Bester Check: ${g.bestCheckout || "-"}
+            </div>
+            <div class="match-open-hint">
+              ${hasHeatmapData ? "Endgame-Auswertung & Heatmap öffnen →" : "Match-Auswertung öffnen →"}
             </div>
           </div>
 
@@ -460,7 +950,570 @@
           </div>
         `;
         list.appendChild(row);
+      }
+    }
+
+    function openSavedMatchDetail(historyIndex) {
+      const rawEntry = matchHistoryCache[historyIndex];
+      if (!rawEntry) return;
+
+      const entry = normalizeMatchForDetail(rawEntry);
+      smUiState.entry = entry;
+      smUiState.selectedLeg = "all";
+      smUiState.rightTab = "throws";
+      smUiState.boardMode = "heatmap";
+
+      const legText = entry.matchMode === "sets"
+        ? `First to ${entry.targetSets} Sets`
+        : entry.targetLegs === 1
+            ? "1 Leg"
+            : `First to ${entry.targetLegs} Legs`;
+      const outText = (entry.inOutMode === "double_out" || entry.inOutMode === "double_in_out") ? "D-Out" : "S-Out";
+
+      document.getElementById("smMetaList").innerHTML = `
+        <div class="gs-meta-item"><span>Modus</span><strong>${entry.startPoints} • ${legText} • ${outText}</strong></div>
+        <div class="gs-meta-item"><span>Datum</span><strong>${entry.date}</strong></div>
+        <div class="gs-meta-item"><span>Dauer</span><strong>${entry.durationFormatted}</strong></div>
+        <div class="gs-meta-item"><span>Ergebnis</span><strong>${entry.resultText}</strong></div>
+      `;
+
+      const legTabsEl = document.getElementById("smLegTabs");
+      let tabsHtml = `<button type="button" class="gs-leg-tab active" onclick="selectSmLeg('all', this)">Alle Legs</button>`;
+      entry.legsDetail.forEach((l, idx) => {
+        tabsHtml += `<button type="button" class="gs-leg-tab" onclick="selectSmLeg(${idx}, this)">Leg ${l.legNumber || idx + 1}</button>`;
       });
+      legTabsEl.innerHTML = tabsHtml;
+
+      document.querySelectorAll("#smSubTabs .gs-subtab").forEach((b, idx) => b.classList.toggle("active", idx === 0));
+      document.querySelectorAll("#smHeatmapModeToggle .gs-mode-btn").forEach((b, idx) => b.classList.toggle("active", idx === 0));
+      document.getElementById("smHeatmapModeToggle").style.display = "flex";
+      document.getElementById("smTabThrows").style.display = "block";
+      document.getElementById("smTabScoring").style.display = "none";
+      document.getElementById("smTabProgression").style.display = "none";
+
+      document.getElementById("savedMatchDetailModal").classList.add("open");
+      renderSavedMatchView();
+    }
+
+    function closeSavedMatchDetail() {
+      document.getElementById("savedMatchDetailModal").classList.remove("open");
+    }
+
+    function selectSmLeg(sel, btnEl) {
+      smUiState.selectedLeg = sel;
+      document.querySelectorAll("#smLegTabs .gs-leg-tab").forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      renderSavedMatchView();
+    }
+
+    function stepSmLeg(delta) {
+      const legs = (smUiState.entry && smUiState.entry.legsDetail) || [];
+      if (legs.length === 0) return;
+      const cur = smUiState.selectedLeg === "all" ? 0 : Number(smUiState.selectedLeg);
+      const next = Math.max(0, Math.min(legs.length - 1, cur + delta));
+      if (next === cur && smUiState.selectedLeg !== "all") return;
+      smUiState.selectedLeg = next;
+      document.querySelectorAll("#smLegTabs .gs-leg-tab").forEach((b, i) => b.classList.toggle("active", i === next + 1));
+      renderSavedMatchView();
+    }
+
+    function switchSmRightTab(tab, btnEl) {
+      smUiState.rightTab = tab;
+      document.querySelectorAll("#smSubTabs .gs-subtab").forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      document.getElementById("smHeatmapModeToggle").style.display = tab === "throws" ? "flex" : "none";
+      document.getElementById("smTabThrows").style.display = tab === "throws" ? "block" : "none";
+      document.getElementById("smTabScoring").style.display = tab === "scoring" ? "block" : "none";
+      document.getElementById("smTabProgression").style.display = tab === "progression" ? "block" : "none";
+      renderSavedMatchView();
+    }
+
+    function switchSmHeatmapMode(mode, btnEl) {
+      smUiState.boardMode = mode;
+      document.querySelectorAll("#smHeatmapModeToggle .gs-mode-btn").forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      renderSavedMatchView();
+    }
+
+    function aggregatePlayerFromLegs(legs, playerKey) {
+      let legsWon = 0, darts = 0, points = 0, first9Darts = 0, first9Points = 0;
+      let checkoutAttempts = 0, checkoutHits = 0, highestFinish = 0, bestLegDarts = null;
+      let count60Plus = 0, count80Plus = 0, count100Plus = 0, count140Plus = 0, count180 = 0;
+      const allThrows = [];
+
+      legs.forEach(leg => {
+        const p = leg[playerKey];
+        if (!p) return;
+        if (p.won) {
+          legsWon += 1;
+          if (bestLegDarts === null || p.darts < bestLegDarts) bestLegDarts = p.darts;
+        }
+        darts += p.darts || 0;
+        points += p.points || 0;
+        first9Darts += p.first9Darts || 0;
+        first9Points += p.first9Points || 0;
+        checkoutAttempts += p.checkoutAttempts || 0;
+        checkoutHits += p.checkoutHits || 0;
+        if ((p.highestFinish || 0) > highestFinish) highestFinish = p.highestFinish;
+        count60Plus += p.count60Plus || 0;
+        count80Plus += p.count80Plus || 0;
+        count100Plus += p.count100Plus || 0;
+        count140Plus += p.count140Plus || 0;
+        count180 += p.count180 || 0;
+        if (Array.isArray(p.throws)) allThrows.push(...p.throws);
+      });
+
+      return {
+        legsWon,
+        darts,
+        points,
+        avg: darts > 0 ? ((points / darts) * 3).toFixed(2) : "0.00",
+        first9Avg: first9Darts > 0 ? ((first9Points / first9Darts) * 3).toFixed(2) : "0.00",
+        checkoutPct: checkoutAttempts > 0 ? `${((checkoutHits / checkoutAttempts) * 100).toFixed(2)}%` : "0%",
+        checkoutRateStr: `${checkoutHits} / ${checkoutAttempts}`,
+        highestFinish,
+        bestLegDarts,
+        count60Plus,
+        count80Plus,
+        count100Plus,
+        count140Plus,
+        count180,
+        throws: allThrows
+      };
+    }
+
+    function renderSmLegBreakdown(entry, leg) {
+      const wrap = document.getElementById("smLegBreakdownWrap");
+      if (!leg || !leg.user || !Array.isArray(leg.user.turns) || leg.user.turns.length === 0) {
+        wrap.style.display = "none";
+        wrap.innerHTML = "";
+        return;
+      }
+
+      wrap.style.display = "block";
+      const uTurns = leg.user.turns || [];
+      const bTurns = (leg.bot && Array.isArray(leg.bot.turns)) ? leg.bot.turns : [];
+      const maxTurns = Math.max(uTurns.length, bTurns.length);
+
+      let html = `<div class="gs-breakdown-box"><div class="gs-breakdown-title">Leg-Aufschlüsselung</div>`;
+      html += `
+        <div class="gs-bd-row">
+          <div class="gs-bd-side p1">
+            <span>${leg.starter === "user" ? `<span class="gs-starter-pill">Starter</span>` : ""}</span>
+            <span class="gs-bd-rem">${entry.startPoints}</span>
+          </div>
+          <div class="gs-bd-round">0</div>
+          <div class="gs-bd-side p2">
+            <span class="gs-bd-rem">${entry.isSolo ? "" : entry.startPoints}</span>
+            <span>${!entry.isSolo && leg.starter === "bot" ? `<span class="gs-starter-pill">Starter</span>` : ""}</span>
+          </div>
+        </div>
+      `;
+
+      for (let i = 0; i < maxTurns; i++) {
+        const ut = uTurns[i];
+        const bt = bTurns[i];
+        html += `
+          <div class="gs-bd-row">
+            <div class="gs-bd-side p1">
+              ${ut ? `<span class="gs-bd-pts">${ut.scored}</span><span class="gs-bd-rem">${ut.remainingAfter}</span>` : `<span></span><span></span>`}
+            </div>
+            <div class="gs-bd-round">${i + 1}</div>
+            <div class="gs-bd-side p2">
+              ${(!entry.isSolo && bt) ? `<span class="gs-bd-rem">${bt.remainingAfter}</span><span class="gs-bd-pts">${bt.scored}</span>` : `<span></span><span></span>`}
+            </div>
+          </div>
+        `;
+      }
+
+      html += `</div>`;
+      wrap.innerHTML = html;
+    }
+
+    function renderSavedMatchView() {
+      const entry = smUiState.entry;
+      if (!entry) return;
+
+      const allLegs = entry.legsDetail || [];
+      const isSingleLeg = smUiState.selectedLeg !== "all" && Boolean(allLegs[smUiState.selectedLeg]);
+      const activeLegs = isSingleLeg ? [allLegs[smUiState.selectedLeg]] : allLegs;
+
+      document.getElementById("smLeftTitle").textContent = isSingleLeg
+        ? `STATISTIKEN FÜR LEG ${Number(smUiState.selectedLeg) + 1}`
+        : "STATISTIKEN FÜR ALLE LEGS";
+
+      const p1 = aggregatePlayerFromLegs(activeLegs, "user");
+      const p2 = entry.isSolo ? null : aggregatePlayerFromLegs(activeLegs, "bot");
+
+      const headEl = document.getElementById("smPlayersHead");
+      if (entry.isSolo) {
+        headEl.className = "gs-players-head solo-head";
+        headEl.innerHTML = `<div class="gs-p-badge p1">${entry.p1Name}</div><div class="gs-m-label">KENNZAHL</div>`;
+      } else {
+        headEl.className = "gs-players-head";
+        headEl.innerHTML = `<div class="gs-p-badge p1">${entry.p1Name}</div><div class="gs-m-label">VS</div><div class="gs-p-badge p2">${entry.p2Name}</div>`;
+      }
+
+      const rows = [
+        { label: "Legs gewonnen", v1: p1.legsWon, v2: p2 ? p2.legsWon : "-" },
+        { label: "Schnitt", v1: p1.avg, v2: p2 ? p2.avg : "-" },
+        { label: "Erster-9-AVG", v1: p1.first9Avg, v2: p2 ? p2.first9Avg : "-" },
+        { label: "Checkout", v1: p1.checkoutPct, v2: p2 ? p2.checkoutPct : "-" },
+        { label: "Checkout-Rate", v1: p1.checkoutRateStr, v2: p2 ? p2.checkoutRateStr : "-" },
+        { label: "Höchstes Finish", v1: p1.highestFinish, v2: p2 ? p2.highestFinish : "-" },
+        { label: "Würfe", v1: p1.darts, v2: p2 ? p2.darts : "-" },
+        { label: "Bestes Leg", v1: p1.bestLegDarts ?? "-", v2: p2 ? (p2.bestLegDarts ?? "-") : "-" },
+        { label: "60+", v1: p1.count60Plus, v2: p2 ? p2.count60Plus : "-" },
+        { label: "80+", v1: p1.count80Plus, v2: p2 ? p2.count80Plus : "-" },
+        { label: "100+", v1: p1.count100Plus, v2: p2 ? p2.count100Plus : "-" },
+        { label: "140+", v1: p1.count140Plus, v2: p2 ? p2.count140Plus : "-" },
+        { label: "180", v1: p1.count180, v2: p2 ? p2.count180 : "-" }
+      ];
+
+      document.getElementById("smMetricsTable").innerHTML = rows.map(r => entry.isSolo
+        ? `<div class="gs-metric-row solo-row"><div class="gs-m-val p1">${r.v1}</div><div class="gs-m-label">${r.label}</div></div>`
+        : `<div class="gs-metric-row"><div class="gs-m-val p1">${r.v1}</div><div class="gs-m-label">${r.label}</div><div class="gs-m-val p2">${r.v2}</div></div>`
+      ).join("");
+
+      renderSmLegBreakdown(entry, isSingleLeg ? activeLegs[0] : null);
+
+      if (smUiState.rightTab === "throws") {
+        renderSmThrowsTab(entry, p1, p2);
+      } else if (smUiState.rightTab === "scoring") {
+        renderSmScoringTab(entry, p1, p2);
+      } else {
+        renderSmProgressionTab(entry, allLegs, activeLegs);
+      }
+    }
+
+    function renderSmThrowsTab(entry, p1, p2) {
+      const gridEl = document.getElementById("smBoardsGrid");
+      if (entry.isSolo) {
+        gridEl.className = "gs-boards-grid solo-boards";
+        gridEl.innerHTML = `
+          <div class="gs-board-col">
+            <div class="gs-board-player-title p1">${entry.p1Name}</div>
+            <canvas id="smBoardCanvas1" class="gs-board-canvas"></canvas>
+          </div>
+        `;
+        drawDartboardWithData("smBoardCanvas1", p1.throws, smUiState.boardMode, "#e0a82e");
+      } else {
+        gridEl.className = "gs-boards-grid";
+        gridEl.innerHTML = `
+          <div class="gs-board-col">
+            <div class="gs-board-player-title p1">${entry.p1Name}</div>
+            <canvas id="smBoardCanvas1" class="gs-board-canvas"></canvas>
+          </div>
+          <div class="gs-board-col">
+            <div class="gs-board-player-title p2">${entry.p2Name}</div>
+            <canvas id="smBoardCanvas2" class="gs-board-canvas"></canvas>
+          </div>
+        `;
+        drawDartboardWithData("smBoardCanvas1", p1.throws, smUiState.boardMode, "#e0a82e");
+        drawDartboardWithData("smBoardCanvas2", p2.throws, smUiState.boardMode, "#60a5fa");
+      }
+
+      const modeLabel = smUiState.boardMode === "heatmap" ? "Wärmekarte" : "Einzelne Trefferpunkte";
+      document.getElementById("smBoardNote").textContent =
+        `${p1.throws.length} gespeicherte Wurf-Koordinaten (${modeLabel})`;
+    }
+
+    function drawDartboardWithData(canvasId, throwsArr, mode, pointColor) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const size = Math.max(200, Math.round(rect.width || 340));
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2, cy = size / 2;
+      const doubleOuterR = size * 0.375;
+      const doubleInnerR = doubleOuterR * (160 / 170);
+      const tripleOuterR = doubleOuterR * (107 / 170);
+      const tripleInnerR = doubleOuterR * (97 / 170);
+      const singleBullR = doubleOuterR * (16 / 170);
+      const bullseyeR = doubleOuterR * (6.35 / 170);
+      const numberRingR = size * 0.442;
+
+      ctx.fillStyle = "#121518";
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.485, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 20; i++) {
+        const startAng = ((i * 18 - 99) * Math.PI) / 180;
+        const endAng = ((i * 18 - 81) * Math.PI) / 180;
+        const isEven = i % 2 === 0;
+
+        ctx.fillStyle = isEven ? "#181c20" : "#24292f";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, doubleInnerR, startAng, endAng);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = isEven ? "rgba(201, 42, 42, 0.55)" : "rgba(30, 130, 76, 0.55)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, doubleOuterR, startAng, endAng);
+        ctx.arc(cx, cy, doubleInnerR, endAng, startAng, true);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = isEven ? "rgba(201, 42, 42, 0.55)" : "rgba(30, 130, 76, 0.55)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, tripleOuterR, startAng, endAng);
+        ctx.arc(cx, cy, tripleInnerR, endAng, startAng, true);
+        ctx.closePath();
+        ctx.fill();
+
+        const midAng = ((i * 18 - 90) * Math.PI) / 180;
+        ctx.fillStyle = "#a89f8e";
+        ctx.font = "700 12px 'Chakra Petch', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(DARTBOARD_ORDER[i]), cx + Math.cos(midAng) * numberRingR, cy + Math.sin(midAng) * numberRingR);
+      }
+
+      ctx.fillStyle = "rgba(30, 130, 76, 0.72)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, singleBullR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(201, 42, 42, 0.85)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, bullseyeR, 0, Math.PI * 2);
+      ctx.fill();
+
+      const validPoints = throwsArr.filter(t => typeof t.coordsX === "number" && typeof t.coordsY === "number");
+      if (validPoints.length === 0) return;
+
+      if (mode === "heatmap") {
+        const pxSize = Math.round(size * dpr);
+        const heatCanvas = document.createElement("canvas");
+        heatCanvas.width = pxSize;
+        heatCanvas.height = pxSize;
+        const hCtx = heatCanvas.getContext("2d");
+
+        validPoints.forEach(pt => {
+          const px = (cx + pt.coordsX * doubleOuterR) * dpr;
+          const py = (cy - pt.coordsY * doubleOuterR) * dpr;
+          const radius = 18 * dpr;
+          const grad = hCtx.createRadialGradient(px, py, 1, px, py, radius);
+          grad.addColorStop(0, "rgba(0, 0, 0, 0.36)");
+          grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+          hCtx.fillStyle = grad;
+          hCtx.beginPath();
+          hCtx.arc(px, py, radius, 0, Math.PI * 2);
+          hCtx.fill();
+        });
+
+        const imgData = hCtx.getImageData(0, 0, pxSize, pxSize);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const alpha = data[i + 3];
+          if (alpha > 8) {
+            const norm = Math.min(1, alpha / 190);
+            let r = 0, g = 0, b = 0;
+            if (norm < 0.45) {
+              const t = norm / 0.45;
+              r = Math.round(40 + t * 200);
+              g = Math.round(190 + t * 50);
+              b = Math.round(90 * (1 - t));
+            } else {
+              const t = (norm - 0.45) / 0.55;
+              r = 245;
+              g = Math.round(230 * (1 - t));
+              b = 15;
+            }
+            data[i] = r;
+            data[i + 1] = g;
+            data[i + 2] = b;
+            data[i + 3] = Math.min(215, Math.round(norm * 225));
+          }
+        }
+        hCtx.putImageData(imgData, 0, 0);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(heatCanvas, 0, 0);
+        ctx.restore();
+      } else {
+        validPoints.forEach(pt => {
+          const px = cx + pt.coordsX * doubleOuterR;
+          const py = cy - pt.coordsY * doubleOuterR;
+          ctx.fillStyle = pointColor;
+          ctx.beginPath();
+          ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#0b0d0f";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        });
+      }
+    }
+
+    function renderSmScoringTab(entry, p1, p2) {
+      const categories = [
+        { label: "60+", v1: p1.count60Plus, v2: p2 ? p2.count60Plus : 0 },
+        { label: "80+", v1: p1.count80Plus, v2: p2 ? p2.count80Plus : 0 },
+        { label: "100+", v1: p1.count100Plus, v2: p2 ? p2.count100Plus : 0 },
+        { label: "140+", v1: p1.count140Plus, v2: p2 ? p2.count140Plus : 0 },
+        { label: "180", v1: p1.count180, v2: p2 ? p2.count180 : 0 }
+      ];
+      const maxVal = Math.max(1, ...categories.map(c => Math.max(c.v1, c.v2)));
+
+      document.getElementById("smScoringContent").innerHTML = categories.map(cat => {
+        const w1 = Math.round((cat.v1 / maxVal) * 100);
+        const w2 = Math.round((cat.v2 / maxVal) * 100);
+        if (entry.isSolo) {
+          return `<div class="gs-score-bar-item"><div class="gs-score-bar-head"><span>${cat.label}</span><span>${cat.v1}x</span></div><div class="gs-score-track"><div class="gs-score-fill p1" style="width:${w1}%"></div></div></div>`;
+        }
+        return `<div class="gs-score-bar-item"><div class="gs-score-bar-head"><span>${entry.p1Name}: ${cat.v1}</span><span>${cat.label}</span><span>${entry.p2Name}: ${cat.v2}</span></div><div class="gs-score-track-dual"><div class="gs-score-fill p1" style="width:${w1}%"></div><div class="gs-score-fill p2" style="width:${w2}%"></div></div></div>`;
+      }).join("");
+    }
+
+    function renderSmProgressionTab(entry, allLegs, activeLegs) {
+      const canvas = document.getElementById("smProgressionCanvas");
+      const navEl = document.getElementById("smProgNav");
+      const allTitleEl = document.getElementById("smProgressionAllTitle");
+      const titleEl = document.getElementById("smProgressionTitle");
+      const legendEl = document.getElementById("smProgLegend");
+      if (!canvas) return;
+
+      const isSingleLeg = smUiState.selectedLeg !== "all" && activeLegs.length === 1;
+      if (isSingleLeg) {
+        const legIdx = Number(smUiState.selectedLeg);
+        navEl.style.display = "flex";
+        allTitleEl.style.display = "none";
+        titleEl.textContent = `Leg ${legIdx + 1}`;
+        document.getElementById("smPrevLegBtn").disabled = legIdx <= 0;
+        document.getElementById("smNextLegBtn").disabled = legIdx >= allLegs.length - 1;
+      } else {
+        navEl.style.display = "none";
+        allTitleEl.style.display = "block";
+        allTitleEl.textContent = "3-DART-AVERAGE PRO LEG IM MATCH";
+      }
+
+      legendEl.innerHTML = entry.isSolo
+        ? `<span><i class="gs-leg-dot" style="background:#e0a82e;"></i>${entry.p1Name}</span>`
+        : `<span><i class="gs-leg-dot" style="background:#4cd987;"></i>${entry.p1Name}</span><span><i class="gs-leg-dot" style="background:#ff7b7b;"></i>${entry.p2Name}</span>`;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(300, rect.width || 640);
+      const height = 270;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const padL = 46, padR = 24, padT = 18, padB = 38;
+      const plotW = width - padL - padR;
+      const plotH = height - padT - padB;
+
+      if (isSingleLeg) {
+        const leg = activeLegs[0];
+        const pts1 = [{ darts: 0, rem: entry.startPoints }];
+        (leg.user.turns || []).forEach(t => pts1.push({ darts: t.totalDarts, rem: t.remainingAfter }));
+        const pts2 = [{ darts: 0, rem: entry.startPoints }];
+        if (!entry.isSolo) (leg.bot.turns || []).forEach(t => pts2.push({ darts: t.totalDarts, rem: t.remainingAfter }));
+
+        const maxDarts = Math.max(3, ...pts1.map(p => p.darts), ...(entry.isSolo ? [0] : pts2.map(p => p.darts)));
+        const yMax = entry.startPoints;
+
+        ctx.font = "700 11px 'Chakra Petch', sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i <= 4; i++) {
+          const val = (yMax * i) / 4;
+          const y = padT + plotH - (val / yMax) * plotH;
+          ctx.strokeStyle = "rgba(244, 236, 220, 0.12)";
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(padL + plotW, y);
+          ctx.stroke();
+          ctx.fillStyle = "#a89f8e";
+          ctx.fillText(String(Math.round(val)), padL - 8, y);
+        }
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (let d = 0; d <= maxDarts; d += 3) {
+          const x = padL + (d / maxDarts) * plotW;
+          ctx.fillStyle = "#a89f8e";
+          ctx.fillText(String(d), x, padT + plotH + 8);
+        }
+
+        function drawSeries(arr, color) {
+          if (!arr.length) return;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          arr.forEach((pt, idx) => {
+            const x = padL + (pt.darts / maxDarts) * plotW;
+            const y = padT + plotH - (pt.rem / yMax) * plotH;
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        }
+        drawSeries(pts1, "#4cd987");
+        if (!entry.isSolo) drawSeries(pts2, "#ff7b7b");
+        return;
+      }
+
+      const s1 = activeLegs.map(l => (l.user.darts > 0 ? Number(((l.user.points / l.user.darts) * 3).toFixed(1)) : 0));
+      const s2 = entry.isSolo ? [] : activeLegs.map(l => (l.bot.darts > 0 ? Number(((l.bot.points / l.bot.darts) * 3).toFixed(1)) : 0));
+      const labels = activeLegs.map((l, idx) => `Leg ${l.legNumber || idx + 1}`);
+      const maxAvg = Math.max(60, ...s1, ...s2);
+      const yMax = Math.ceil((maxAvg + 10) / 10) * 10;
+
+      ctx.font = "700 11px 'Chakra Petch', sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i <= 4; i++) {
+        const val = (yMax * i) / 4;
+        const y = padT + plotH - (i / 4) * plotH;
+        ctx.strokeStyle = "rgba(244, 236, 220, 0.12)";
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+        ctx.fillStyle = "#a89f8e";
+        ctx.fillText(String(Math.round(val)), padL - 8, y);
+      }
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      const steps = Math.max(1, labels.length - 1);
+      labels.forEach((lbl, idx) => {
+        const x = labels.length === 1 ? padL + plotW / 2 : padL + (idx / steps) * plotW;
+        ctx.fillStyle = "#a89f8e";
+        ctx.fillText(lbl, x, padT + plotH + 8);
+      });
+
+      function drawAvgLine(vals, color) {
+        if (!vals.length) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        vals.forEach((v, idx) => {
+          const x = vals.length === 1 ? padL + plotW / 2 : padL + (idx / Math.max(1, labels.length - 1)) * plotW;
+          const y = padT + plotH - (v / Math.max(1, yMax)) * plotH;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+      drawAvgLine(s1, "#4cd987");
+      if (!entry.isSolo) drawAvgLine(s2, "#ff7b7b");
     }
 
     function clearX01Stats() {
