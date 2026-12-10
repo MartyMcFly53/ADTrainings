@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Liga-Turnier – Liga Spieler</title>
+  <link rel="stylesheet" href="liga-turnier.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <h1>LIGA-TURNIER</h1>
+      <p class="subtitle">LIGA SPIELER • EINZEL-501 &amp; 4ER-TEAM-DUELL • DOUBLE OUT</p>
+
+      <div class="header-actions">
+        <a href="../../index.html" class="hdr-btn">Startseite</a>
+        <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
+        <button type="button" class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
+        <button type="button" class="hdr-btn" onclick="resetToSetupView()">Neu einrichten</button>
+        <button type="button" class="hdr-btn" onclick="changeBoardIp()">IP</button>
+      </div>
+    </header>
+
+    <!-- SETUP-ANSICHT -->
+    <div id="ligaSetupView">
+      <div id="resumeLigaBanner" class="resume-banner" style="display: none;">
+        <div>
+          <strong style="color: var(--accent-gold);">LAUFENDE LIGA-SESSION GEFUNDEN:</strong>
+          <span id="resumeLigaText" style="margin-left: 8px;"></span>
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="hdr-btn" style="background: var(--accent-green); border-color: var(--accent-green-bright);" onclick="resumeSavedLigaSession()">Fortsetzen</button>
+          <button type="button" class="hdr-btn" onclick="discardSavedLigaSession()">Verwerfen</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="setup-topbar">
+          <div id="jsonStatusBadge" class="json-status">Bitte Liga-Spieler-JSON hochladen.</div>
+          <label class="hdr-btn" style="font-size: 14px; padding: 8px 14px;">
+            Liga-JSON hochladen
+            <input type="file" id="jsonFileInput" accept=".json" style="display: none;" onchange="handleManualJsonUpload(event)">
+          </label>
+        </div>
+
+        <div class="setup-grid">
+          <div class="setup-block">
+            <div class="sec-label">1. DEIN SPIELERNAME</div>
+            <input type="text" id="ligaHumanNameInput" class="text-input" value="DU" maxlength="22" placeholder="Dein Name">
+          </div>
+
+          <div class="setup-block">
+            <div class="sec-label">2. TURNIER-MODUS</div>
+            <div class="pill-group" id="ligaModePills">
+              <button type="button" class="pill-btn active" data-mode="single" onclick="selectLigaMode('single', this)">
+                Einzel-501 (1 Liga Spieler)
+              </button>
+              <button type="button" class="pill-btn" data-mode="team4" onclick="selectLigaMode('team4', this)">
+                Team-Match (4 Liga Spieler)
+              </button>
+            </div>
+          </div>
+
+          <div class="setup-block">
+            <div class="sec-label">3. DISTANZ (501 DOUBLE OUT)</div>
+            <div class="pill-group" id="ligaLegsPills">
+              <button type="button" class="pill-btn" data-legs="1" onclick="selectLigaLegs(1, this)">1 Leg</button>
+              <button type="button" class="pill-btn active" data-legs="2" onclick="selectLigaLegs(2, this)">First to 2 (Bo3)</button>
+              <button type="button" class="pill-btn" data-legs="3" onclick="selectLigaLegs(3, this)">First to 3 (Bo5)</button>
+              <button type="button" class="pill-btn" data-legs="4" onclick="selectLigaLegs(4, this)">First to 4 (Bo7)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setup-block" style="margin-top: 20px;">
+          <div class="sec-label">4. GEGNERISCHES TEAM AUSWÄHLEN</div>
+          <div id="teamSelectGrid" class="team-grid">
+            <div style="font-size: 15px; color: var(--cream-dim);">Noch keine Liga-Spieler-JSON hochgeladen.</div>
+          </div>
+        </div>
+
+        <div class="setup-block" style="margin-top: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+            <div class="sec-label" id="rosterStepTitle" style="margin-bottom: 0;">5. LIGA SPIELER AUSWÄHLEN (1 LIGA SPIELER)</div>
+            <div id="selectionCounterBadge" class="counter-pill">0 / 1 gewählt</div>
+          </div>
+          <div id="teamPlayersGrid" class="players-grid"></div>
+        </div>
+
+        <div style="margin-top: 24px; display: flex; justify-content: center;">
+          <button type="button" id="startLigaBtn" class="start-btn" disabled onclick="startLigaSession()">
+            LIGA-TURNIER STARTEN
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- AKTIVE SESSION / HUB-ANSICHT -->
+    <div id="ligaHubView" style="display: none;">
+      <section class="card">
+        <div class="hub-header">
+          <div style="text-align: left;">
+            <div id="hubModeBadge" style="font-size: 13px; color: var(--accent-gold); font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;"></div>
+            <h2 id="hubTeamTitle" style="font-family: 'Cinzel', serif; font-size: 30px; margin-top: 4px;"></h2>
+          </div>
+
+          <div class="team-scoreboard" id="hubTeamScoreboard">
+            <div class="tsb-side">
+              <span id="tsbHumanLabel">DU</span>
+              <strong id="tsbHumanScore" style="color: var(--accent-green-bright);">0</strong>
+            </div>
+            <div class="tsb-sep">:</div>
+            <div class="tsb-side">
+              <strong id="tsbTeamScore" style="color: #ff8585;">0</strong>
+              <span id="tsbTeamLabel">TEAM</span>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="hdr-btn" onclick="abortLigaSession()">Session beenden</button>
+          </div>
+        </div>
+
+        <div id="nextMatchCard" class="next-match-box"></div>
+
+        <div class="sec-label" style="margin-top: 22px;">SPIELPLAN &amp; EINZELERGEBNISSE</div>
+        <div id="ligaMatchesList" class="liga-matches-list"></div>
+      </section>
+    </div>
+
+    <!-- LIVE MATCH VIEW IM X01-LAYOUT -->
+    <section id="ligaLiveMatchView" style="display: none;">
+      <div class="card" style="padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div id="matchFormatInfo" style="font-size: 15px; font-weight: 700; color: var(--accent-gold);">501 • DOUBLE OUT</div>
+        <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+          <div id="roundCounterInfo" style="font-size: 15px; font-weight: 700; color: var(--cream-dim);">Runde 1</div>
+          <button type="button" class="hdr-btn" style="padding: 7px 14px; font-size: 14px;" onclick="backToLigaHubFromMatch()">Zurück zur Übersicht</button>
+        </div>
+      </div>
+
+      <div class="match-stage" id="matchStage">
+
+        <!-- Chalkboard Links (Du) -->
+        <div class="side-chalkboard" id="chalkColUser">
+          <div>
+            <div class="cb-head">
+              <span>Punkte</span>
+              <span>Score</span>
+              <span></span>
+            </div>
+            <div class="cb-body" id="chalkboardListUser"></div>
+          </div>
+          <div class="cb-foot" id="chalkFootUser"></div>
+        </div>
+
+        <!-- Du -->
+        <div class="player-panel active-turn" id="panelUser">
+          <div>
+            <div class="player-header">
+              <div class="player-name">
+                <span class="turn-dot"></span><span id="p1DisplayName">DU</span>
+                <span class="starter-badge" id="userStarterBadge" style="display: none;">🎯 Anwurf</span>
+              </div>
+              <div class="match-badges">
+                <span class="m-badge leg-badge" id="userLegsBadge">Legs: 0</span>
+              </div>
+            </div>
+            <div class="remaining-score" id="userScore">501</div>
+            <div class="checkout-hint" id="userCheckoutHint"></div>
+            <div class="player-spacer-strip" aria-hidden="true"></div>
+          </div>
+          <div class="mini-stats-4">
+            <div>Match AVG<strong id="userMatchAvg">0.0</strong></div>
+            <div>Leg AVG<strong id="userLegAvg">0.0</strong></div>
+            <div>Darts (Leg)<strong id="userDarts">0</strong></div>
+            <div>Letzte Aufn.<strong id="userLastTurn">-</strong></div>
+          </div>
+        </div>
+
+        <!-- Liga Spieler -->
+        <div class="player-panel" id="panelBot">
+          <div>
+            <div class="player-header">
+              <div class="player-name">
+                <span class="turn-dot"></span><span id="botDisplayName">LIGA SPIELER</span>
+                <span class="starter-badge" id="botStarterBadge" style="display: none;">🎯 Anwurf</span>
+              </div>
+              <div class="match-badges">
+                <span class="m-badge leg-badge" id="botLegsBadge">Legs: 0</span>
+              </div>
+            </div>
+            <div class="remaining-score" id="botScore">501</div>
+            <div class="checkout-hint" id="botCheckoutHint"></div>
+
+            <div class="bot-darts-strip" id="botDartsStrip">
+              <span class="bot-dart-pill" id="botDart1">-</span>
+              <span class="bot-dart-pill" id="botDart2">-</span>
+              <span class="bot-dart-pill" id="botDart3">-</span>
+            </div>
+          </div>
+
+          <div class="mini-stats-4">
+            <div>Liga-AVG<strong id="botMatchAvg">0.0</strong></div>
+            <div>Leg AVG<strong id="botLegAvg">0.0</strong></div>
+            <div>Darts (Leg)<strong id="botDarts">0</strong></div>
+            <div>Letzte Aufn.<strong id="botLastTurn">-</strong></div>
+          </div>
+        </div>
+
+        <!-- Chalkboard Rechts (Liga Spieler) -->
+        <div class="side-chalkboard" id="chalkColBot">
+          <div>
+            <div class="cb-head">
+              <span>Punkte</span>
+              <span>Score</span>
+              <span></span>
+            </div>
+            <div class="cb-body" id="chalkboardListBot"></div>
+          </div>
+          <div class="cb-foot" id="chalkFootBot"></div>
+        </div>
+
+      </div>
+
+      <!-- Aktuelle Aufnahme, Zurück zum letzten Wurf & Weiter-Button -->
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div class="sec-label" style="margin-bottom: 0;">AKTUELLE AUFNAHME (ALLE PFEILE AUCH LEER ZUM KORRIGIEREN / NACHTRAGEN ANKLICKBAR)</div>
+          <div id="turnStatusMessage" style="font-size: 16px; font-weight: 700; color: var(--accent-green-bright);">Dein Zug – wirf deine 3 Darts</div>
+        </div>
+
+        <div class="throws-row">
+          <div class="throw-box" id="throwBox1" onclick="openCorrection(0)">
+            <div class="sec-label" style="text-align: center;">PFEIL 1</div>
+            <div id="throw1" style="font-size: 22px; font-weight: 700;">-</div>
+          </div>
+          <div class="throw-box" id="throwBox2" onclick="openCorrection(1)">
+            <div class="sec-label" style="text-align: center;">PFEIL 2</div>
+            <div id="throw2" style="font-size: 22px; font-weight: 700;">-</div>
+          </div>
+          <div class="throw-box" id="throwBox3" onclick="openCorrection(2)">
+            <div class="sec-label" style="text-align: center;">PFEIL 3</div>
+            <div id="throw3" style="font-size: 22px; font-weight: 700;">-</div>
+          </div>
+        </div>
+
+        <div class="turn-controls-bar">
+          <button type="button" class="hdr-btn" id="undoLastDartBtn" onclick="undoLastUserThrow()" disabled>
+            ↩ Zurück zum letzten Wurf
+          </button>
+
+          <button type="button" class="next-turn-btn" id="manualNextBtn" onclick="confirmManualTurnAdvance()">
+            Weiter →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ENDGAME-ANSICHT IM X01-STIL -->
+    <section id="ligaEndgameView" style="display: none;">
+      <div class="card gs-header-bar">
+        <div class="gs-meta-list" id="egMetaList"></div>
+        <div class="gs-header-actions">
+          <button type="button" class="next-turn-btn" onclick="continueFromEndgameToHub()">
+            Weiter zur Liga-Übersicht →
+          </button>
+        </div>
+      </div>
+
+      <div class="gs-leg-tabs" id="egLegTabs"></div>
+
+      <div class="gs-main-grid">
+        <div class="card" style="margin-bottom: 0;">
+          <div class="sec-label" id="egLeftTitle">STATISTIKEN FÜR ALLE LEGS</div>
+          <div class="gs-players-head" id="egPlayersHead"></div>
+          <div id="egMetricsTable"></div>
+          <div id="egLegBreakdownWrap" style="display: none;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom: 0;">
+          <div class="gs-right-topbar">
+            <div class="gs-subtabs" id="egSubTabs">
+              <button type="button" class="gs-subtab active" onclick="switchEgRightTab('throws', this)">Würfe</button>
+              <button type="button" class="gs-subtab" onclick="switchEgRightTab('scoring', this)">Scoring</button>
+              <button type="button" class="gs-subtab" onclick="switchEgRightTab('progression', this)">Verlauf</button>
+            </div>
+
+            <div class="gs-view-toggle" id="egHeatmapModeToggle">
+              <button type="button" class="gs-mode-btn active" onclick="switchEgHeatmapMode('heatmap', this)">Wärmekarte</button>
+              <button type="button" class="gs-mode-btn" onclick="switchEgHeatmapMode('points', this)">Trefferpunkte</button>
+            </div>
+          </div>
+
+          <div id="egTabThrows">
+            <div class="gs-boards-grid" id="egBoardsGrid"></div>
+            <div class="gs-board-note" id="egBoardNote"></div>
+          </div>
+
+          <div id="egTabScoring" style="display: none;">
+            <div id="egScoringContent"></div>
+          </div>
+
+          <div id="egTabProgression" style="display: none;">
+            <div class="gs-chart-box">
+              <div class="gs-prog-nav" id="egProgNav" style="display: none;">
+                <button type="button" class="gs-prog-nav-btn" id="egPrevLegBtn" onclick="stepEgLeg(-1)">&lt; Vorheriges Leg</button>
+                <strong id="egProgressionTitle" style="font-size: 14px; color: var(--cream);">Leg 1</strong>
+                <button type="button" class="gs-prog-nav-btn" id="egNextLegBtn" onclick="stepEgLeg(1)">Nächstes Leg &gt;</button>
+              </div>
+              <div id="egProgressionAllTitle" class="sec-label" style="margin-bottom: 10px; color: var(--accent-gold);">
+                3-DART-AVERAGE PRO LEG IM MATCH
+              </div>
+              <canvas id="egProgressionCanvas" class="gs-prog-canvas"></canvas>
+              <div class="gs-prog-legend" id="egProgLegend"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Pfeilkorrektur-Modal -->
+  <div class="modal-bg" id="corrModal" onclick="if (event.target === this) closeCorrection()">
+    <div class="modal-card">
+      <div class="sec-label" style="text-align: center; color: var(--accent-gold);" id="corrModalTitle">PFEIL KORRIGIEREN</div>
+      <div class="corr-num-grid" id="corrNumGrid"></div>
+      <div class="corr-mult-row" id="corrMultRow"></div>
+      <button type="button" class="hdr-btn" style="margin-top: 16px;" onclick="closeCorrection()">Abbrechen</button>
+    </div>
+  </div>
+
+  <script src="liga-turnier.js"></script>
+</body>
+</html>
