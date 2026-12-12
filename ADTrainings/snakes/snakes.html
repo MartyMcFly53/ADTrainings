@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snakes &amp; Ladders – Dart Training Hub</title>
+  <link rel="stylesheet" href="snakes.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <div class="title-row">
+        <span class="badge-tag">21 STUFEN • BRETTSPIEL-EDITION</span>
+        <h1>
+          <svg class="h1-ico" viewBox="0 0 40 60" aria-hidden="true"><g class="sway"><path d="M8 58L16 4M26 58L34 4" stroke="#3b230e" stroke-width="9" stroke-linecap="round"/><path d="M8 58L16 4M26 58L34 4" stroke="#c58a45" stroke-width="5" stroke-linecap="round"/><path d="M11 44h17M13 30h17M15 16h17" stroke="#3b230e" stroke-width="7" stroke-linecap="round"/><path d="M11 44h17M13 30h17M15 16h17" stroke="#d9a35a" stroke-width="4" stroke-linecap="round"/></g></svg>
+          SNAKES &amp; LADDERS
+          <svg class="h1-ico snake" viewBox="0 0 40 60" aria-hidden="true"><path d="M30 56C6 50 34 32 12 24 2 20 16 8 20 8" fill="none" stroke="#2a1708" stroke-width="12" stroke-linecap="round"/><path d="M30 56C6 50 34 32 12 24 2 20 16 8 20 8" fill="none" stroke="#2f9e5b" stroke-width="8" stroke-linecap="round"/><path d="M30 56C6 50 34 32 12 24 2 20 16 8 20 8" fill="none" stroke="#ffd34d" stroke-width="3" stroke-dasharray="3 7" stroke-linecap="round"/><ellipse cx="22" cy="7" rx="9" ry="7" fill="#2f9e5b" stroke="#2a1708" stroke-width="2.4"/><circle cx="25" cy="4.5" r="2.6" fill="#fff8d6"/><circle cx="25" cy="9.5" r="2.6" fill="#fff8d6"/><circle cx="25.6" cy="4.5" r="1" fill="#111"/><circle cx="25.6" cy="9.5" r="1" fill="#111"/><g class="tongue"><path d="M31 7h6M37 7l3-2.5M37 7l3 2.5" stroke="#e11d48" stroke-width="1.8" stroke-linecap="round" fill="none"/></g></svg>
+        </h1>
+      </div>
+      <p id="headerSubtitle" class="subtitle">DOUBLES • 3 TREFFER = +1 LEITER • 2 = STEHEN • 1 = -1 SCHLANGE • 0 = -2 SCHLANGE</p>
+
+      <div class="header-actions">
+        <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
+        <button type="button" class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
+        <button type="button" class="hdr-btn" onclick="openSetupScreen()">Setup</button>
+        <button type="button" class="hdr-btn" onclick="changeBoardIp()">IP</button>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <!-- SETUP -->
+    <section id="setupScreen" class="card">
+      <div class="sec-label">1. Spieleranzahl (Solo Training oder 2–6 Spieler)</div>
+      <div class="count-grid" id="playerCountGrid"></div>
+
+      <div class="sec-label">2. Variante &amp; Schwierigkeit / Par-Regel</div>
+      <div class="rules-grid">
+        <div class="rule-box">
+          <span>SPIELVARIANTE</span>
+          <select id="variantSelect" onchange="updateSetupRuleHint()">
+            <option value="doubles" selected>Doubles Snakes &amp; Ladders (D1–D20 + Bullseye)</option>
+            <option value="singles">Singles Snakes &amp; Ladders (1–20 Single + Bullseye)</option>
+            <option value="trebles">Trebles Snakes &amp; Ladders (T1–T20 + Bullseye)</option>
+            <option value="nicholson">Paul Nicholson Variante (1+ Hit = +1, 0 Hits = -1, bis Bullseye)</option>
+          </select>
+        </div>
+
+        <div class="rule-box">
+          <span>PAR &amp; RÜCKSCHRITT-STRAFE</span>
+          <select id="parRuleSelect" onchange="updateSetupRuleHint()">
+            <option value="standard" selected>Standard: 3=+1 • 2=Par • 1=-1 • 0=-2</option>
+            <option value="easy_par">Angepasstes Par (leicht): 2+=+1 • 1=Par • 0=-1</option>
+            <option value="soft_snake">Milde Schlangen: 3=+1 • 2=Par • 1=-1 • 0=-1</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="setupRuleHint" class="rules-summary-box"></div>
+
+      <div class="sec-label">3. Spielernamen</div>
+      <div class="names-grid" id="playerNamesGrid"></div>
+
+      <button type="button" class="start-btn" onclick="startSnakesGame()">Brettspiel starten</button>
+    </section>
+
+    <!-- LIVE SPIEL -->
+    <section id="gameScreen" style="display: none;">
+      <div class="card top-status-bar">
+        <div id="gameModeBanner" class="format-info">SNAKES &amp; LADDERS • DOUBLES</div>
+        <div id="activePlayerBanner" class="active-turn-info">Am Zug: Spieler 1</div>
+        <div id="roundCounterBanner" class="round-info">RUNDE 1</div>
+      </div>
+
+      <div class="snakes-arena">
+        <div class="board-card">
+          <div class="board-head">
+            <span id="boardTitleText">BRETTSPIELPLAN (FELD 1 BIS FELD 21)</span>
+            <span class="legend-inline"><i class="leg-ladder"></i> Leiter (vorwärts) &nbsp; <i class="leg-snake"></i> Schlange (zurück)</span>
+          </div>
+
+          <div class="boardgame-frame">
+            <svg id="snakesBoardSvg" viewBox="0 0 528 636" class="snakes-board-svg" aria-label="Brettspielplan Snakes and Ladders"></svg>
+          </div>
+
+          <div id="moveFeedbackBanner" class="move-feedback">Wirf 3 Darts auf dein aktuelles Ziel!</div>
+        </div>
+
+        <div class="right-column">
+          <div class="target-hero-card">
+            <span class="hero-kicker">AKTUELLES ZIELFELD</span>
+            <strong id="heroTargetLabel" class="hero-target-val">D1</strong>
+            <span id="heroStageSub" class="hero-stage-sub">Feld 1 / 21</span>
+          </div>
+
+          <div class="players-grid-2col" id="playersCardsGrid"></div>
+          <div class="stats-mini-grid" id="liveStatsGrid"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="turn-header-row">
+          <div class="sec-label" style="margin-bottom: 0;">AKTUELLE AUFNAHME (ZUM KORRIGIEREN / NACHTRAGEN ANKLICKEN)</div>
+          <div id="turnHitsPreview" class="turn-live-summary">Treffer: 0 / 3</div>
+        </div>
+
+        <div class="throws-row">
+          <div class="throw-box" onclick="openCorrection(0)">
+            <div class="sec-label" style="text-align: center;">1. DART</div>
+            <div id="throw1" class="throw-val">-</div>
+            <div id="throwState1" class="throw-sub">Offen</div>
+          </div>
+          <div class="throw-box" onclick="openCorrection(1)">
+            <div class="sec-label" style="text-align: center;">2. DART</div>
+            <div id="throw2" class="throw-val">-</div>
+            <div id="throwState2" class="throw-sub">Offen</div>
+          </div>
+          <div class="throw-box" onclick="openCorrection(2)">
+            <div class="sec-label" style="text-align: center;">3. DART</div>
+            <div id="throw3" class="throw-val">-</div>
+            <div id="throwState3" class="throw-sub">Offen</div>
+          </div>
+        </div>
+
+        <div class="turn-controls-bar">
+          <button type="button" class="hdr-btn" id="undoBtn" onclick="undoLastAction()" disabled>← Zurück zum letzten Wurf</button>
+          <button type="button" class="next-turn-btn" id="nextTurnBtn" onclick="manualAdvanceTurn()">Runde auswerten &amp; weiter</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Pfeilkorrektur-Modal -->
+  <div class="modal-bg" id="corrModal" onclick="if(event.target===this) closeCorrection()">
+    <div class="modal-card">
+      <div class="sec-label" style="text-align: center;" id="corrModalTitle">DART KORRIGIEREN</div>
+      <div class="corr-num-grid" id="corrNumGrid"></div>
+      <div class="corr-mult-row" id="corrMultRow"></div>
+      <button type="button" class="hdr-btn" style="margin-top: 16px;" onclick="closeCorrection()">Abbrechen</button>
+    </div>
+  </div>
+
+  <!-- Abschluss- und Statistik-Modal -->
+  <div class="modal-bg" id="winModal">
+    <div class="modal-card win-modal-wide">
+      <div class="sec-label" style="text-align: center;" id="winModalSub">ZIEL ERREICHT</div>
+      <h2 class="win-headline" id="winModalTitle">GESCHAFFT!</h2>
+      <p id="winModalReason" class="win-reason"></p>
+      <div id="winStatsTable" class="win-stats-table"></div>
+      <div class="win-actions">
+        <button type="button" class="start-btn" style="font-size: 18px; padding: 12px 26px;" onclick="startSnakesGame()">Nochmal spielen</button>
+        <button type="button" class="hdr-btn" onclick="openSetupScreen()">Setup</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="snakes.js"></script>
+  <script src="snakes-board.js"></script>
+</body>
+</html>
