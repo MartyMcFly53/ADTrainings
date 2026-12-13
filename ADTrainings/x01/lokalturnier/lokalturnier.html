@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lokales Turnier – Dart Training Hub</title>
+  <link rel="stylesheet" href="lokalturnier.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="module-header">
+      <h1>LOKALES TURNIER</h1>
+      <p class="subtitle">GRAND SLAM • SINGLE-K.O. • DOPPEL-K.O. • ROUND ROBIN • BIS 32 SPIELER</p>
+
+      <div class="header-actions">
+        <a href="../../index.html" class="hdr-btn">Startseite</a>
+        <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
+        <button type="button" class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
+        <button type="button" class="hdr-btn" onclick="resetToSetupView()">Neues Turnier</button>
+        <button type="button" class="hdr-btn" onclick="changeBoardIp()">IP</button>
+      </div>
+    </header>
+
+    <!-- SETUP-ANSICHT -->
+    <div id="ltSetupView">
+      <div id="resumeLtBanner" class="resume-banner" style="display: none;">
+        <div>
+          <strong style="color: var(--accent-gold);">LAUFENDES LOKALES TURNIER GEFUNDEN:</strong>
+          <span id="resumeLtText" style="margin-left: 8px;"></span>
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="hdr-btn" style="background: var(--accent-green); border-color: var(--accent-green-bright);" onclick="resumeSavedTournament()">Fortsetzen</button>
+          <button type="button" class="hdr-btn" onclick="discardSavedTournament()">Verwerfen</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="setup-grid">
+          <div class="setup-block">
+            <div class="sec-label">1. TURNIER-NAME</div>
+            <input type="text" id="ltTitleInput" class="text-input" value="Vereins-Open 2026" maxlength="36" placeholder="z. B. Freitagsturnier">
+          </div>
+
+          <div class="setup-block">
+            <div class="sec-label">2. SPIELMODUS (X01 DOUBLE OUT)</div>
+            <div class="pill-group" id="ltStartScorePills">
+              <button type="button" class="pill-btn active" data-score="501" onclick="selectStartScore(501, this)">501 Double Out</button>
+              <button type="button" class="pill-btn" data-score="301" onclick="selectStartScore(301, this)">301 Double Out</button>
+            </div>
+          </div>
+
+          <div class="setup-block">
+            <div class="sec-label">3. AUSLOSUNG / SETZLISTE</div>
+            <div class="pill-group" id="ltSeedPills">
+              <button type="button" class="pill-btn active" data-seed="random" onclick="selectSeeding('random', this)">Zufällig mischen</button>
+              <button type="button" class="pill-btn" data-seed="ordered" onclick="selectSeeding('ordered', this)">Nach Eingabe-Reihenfolge</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setup-block" style="margin-top: 22px;">
+          <div class="sec-label">4. TURNIER-FORMAT WÄHLEN</div>
+          <div class="format-grid" id="ltFormatGrid">
+            <button type="button" class="format-card active" data-format="grandslam" onclick="selectFormat('grandslam', this)">
+              <div class="fc-badge">ORIGINAL PDC GRAND SLAM</div>
+              <div class="fc-title">Gruppenphase + K.O.-Baum</div>
+              <div class="fc-desc">Gruppen (Jeder gegen Jeden) + Überkreuz-K.O.-Baum für die besten Spieler (4–32 Spieler).</div>
+            </button>
+
+            <button type="button" class="format-card" data-format="grandslam_b" onclick="selectFormat('grandslam_b', this)">
+              <div class="fc-badge">VEREINS-ABEND • A &amp; B POKAL</div>
+              <div class="fc-title">Gruppenphase + A- &amp; B-Pokal</div>
+              <div class="fc-desc">Top 2 jeder Gruppe spielen den A-Pokal, Ausgeschiedene spielen parallel im B-Pokal weiter (6–32 Spieler).</div>
+            </button>
+
+            <button type="button" class="format-card" data-format="single_ko" onclick="selectFormat('single_ko', this)">
+              <div class="fc-badge">WORLD MATCHPLAY / UK OPEN</div>
+              <div class="fc-title">Single-K.O. (Bracket)</div>
+              <div class="fc-desc">Direkter K.O.-Baum (4er, 8er, 16er oder 32er) mit automatischen Freilosen bei ungerader Zahl (2–32 Spieler).</div>
+            </button>
+
+            <button type="button" class="format-card" data-format="double_ko" onclick="selectFormat('double_ko', this)">
+              <div class="fc-badge">WDF / DDV MEISTERSCHAFT</div>
+              <div class="fc-title">Doppel-K.O. (Winner &amp; Loser)</div>
+              <div class="fc-desc">Zweite Chance über das Loser-Bracket nach der ersten Niederlage bis zum Grand Final (3–16 Spieler).</div>
+            </button>
+
+            <button type="button" class="format-card" data-format="round_robin" onclick="selectFormat('round_robin', this)">
+              <div class="fc-badge">PREMIER LEAGUE / LIGA</div>
+              <div class="fc-title">Round Robin (Jeder gegen Jeden)</div>
+              <div class="fc-desc">Alle spielen in einer gemeinsamen Liga-Tabelle gegeneinander (3–32 Spieler).</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- FORMAT-DETAILS & DISTANZEN -->
+        <div class="setup-grid" style="margin-top: 22px;">
+          <div class="setup-block" id="ltGroupConfigBox">
+            <div class="sec-label">GRUPPEN-EINSTELLUNG</div>
+            <div class="pill-group" id="ltGroupCountPills">
+              <button type="button" class="pill-btn active" data-groups="auto" onclick="selectGroupCount('auto', this)">Auto (4er-Gruppen)</button>
+              <button type="button" class="pill-btn" data-groups="2" onclick="selectGroupCount(2, this)">2 Gruppen</button>
+              <button type="button" class="pill-btn" data-groups="4" onclick="selectGroupCount(4, this)">4 Gruppen</button>
+              <button type="button" class="pill-btn" data-groups="8" onclick="selectGroupCount(8, this)">8 Gruppen</button>
+            </div>
+          </div>
+
+          <div class="setup-block" id="ltThirdPlaceBox">
+            <div class="sec-label">SPIEL UM PLATZ 3</div>
+            <div class="pill-group" id="ltThirdPlacePills">
+              <button type="button" class="pill-btn active" data-third="true" onclick="selectThirdPlace(true, this)">Ja (Kleines Finale)</button>
+              <button type="button" class="pill-btn" data-third="false" onclick="selectThirdPlace(false, this)">Nein</button>
+            </div>
+          </div>
+
+          <div class="setup-block">
+            <div class="sec-label">DISTANZEN (FIRST TO X LEGS)</div>
+            <div class="dist-grid">
+              <label class="dist-item" id="distGroupWrap">
+                <span>Gruppe / Liga</span>
+                <select id="distGroupLegs" class="mini-select">
+                  <option value="1">First to 1 (1 Leg)</option>
+                  <option value="2" selected>First to 2 (Bo3)</option>
+                  <option value="3">First to 3 (Bo5)</option>
+                  <option value="4">First to 4 (Bo7)</option>
+                </select>
+              </label>
+              <label class="dist-item" id="distKoWrap">
+                <span>K.O.-Runden</span>
+                <select id="distKoLegs" class="mini-select">
+                  <option value="1">First to 1 (1 Leg)</option>
+                  <option value="2" selected>First to 2 (Bo3)</option>
+                  <option value="3">First to 3 (Bo5)</option>
+                  <option value="4">First to 4 (Bo7)</option>
+                  <option value="5">First to 5 (Bo9)</option>
+                </select>
+              </label>
+              <label class="dist-item" id="distSemiWrap">
+                <span>Halbfinale</span>
+                <select id="distSemiLegs" class="mini-select">
+                  <option value="2">First to 2 (Bo3)</option>
+                  <option value="3" selected>First to 3 (Bo5)</option>
+                  <option value="4">First to 4 (Bo7)</option>
+                  <option value="5">First to 5 (Bo9)</option>
+                </select>
+              </label>
+              <label class="dist-item" id="distFinalWrap">
+                <span>Finale</span>
+                <select id="distFinalLegs" class="mini-select">
+                  <option value="2">First to 2 (Bo3)</option>
+                  <option value="3">First to 3 (Bo5)</option>
+                  <option value="4" selected>First to 4 (Bo7)</option>
+                  <option value="5">First to 5 (Bo9)</option>
+                  <option value="6">First to 6 (Bo11)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TEILNEHMER-VERWALTUNG (2 - 32 SPIELER) -->
+        <div class="setup-block" style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+            <div class="sec-label" style="margin-bottom: 0;">5. TEILNEHMER HINZUFÜGEN (2 BIS <span id="maxPlayersLabel">32</span> SPIELER)</div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <span id="playerCountBadge" class="counter-pill">0 / 32 Spieler</span>
+              <button type="button" class="hdr-btn" style="padding: 6px 12px; font-size: 13px;" onclick="addDemoPlayers(8)">+ 8 Demo-Spieler</button>
+              <button type="button" class="hdr-btn" style="padding: 6px 12px; font-size: 13px;" onclick="clearAllPlayers()">Liste leeren</button>
+            </div>
+          </div>
+
+          <div class="add-player-bar">
+            <input type="text" id="newPlayerNameInput" class="text-input" maxlength="22" placeholder="Spielername eingeben (Enter zum Hinzufügen)..." onkeydown="if (event.key === 'Enter') addPlayerFromInput()">
+            <button type="button" class="next-turn-btn" style="white-space: nowrap;" onclick="addPlayerFromInput()">+ Spieler hinzufügen</button>
+          </div>
+
+          <!-- Gespeicherte Stammspieler -->
+          <div id="savedRosterWrap" class="saved-roster-wrap" style="display: none;">
+            <div style="font-size: 12px; color: var(--cream-dim); font-weight: 700; letter-spacing: 1px; margin-bottom: 6px;">
+              GESPEICHERTE STAMMSPIELER (ANKLICKEN ZUM HINZUFÜGEN):
+            </div>
+            <div id="savedRosterChips" class="roster-chips"></div>
+          </div>
+
+          <div id="participantsGrid" class="participants-grid"></div>
+          <div id="setupValidationHint" class="validation-hint"></div>
+        </div>
+
+        <div style="margin-top: 24px; display: flex; justify-content: center;">
+          <button type="button" id="startTournamentBtn" class="start-btn" disabled onclick="createAndStartTournament()">
+            TURNIER STARTEN
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- TURNIER-LEITSTAND (HUB) -->
+    <div id="ltHubView" style="display: none;">
+      <section class="card">
+        <div class="hub-header">
+          <div style="text-align: left;">
+            <div id="hubFormatBadge" style="font-size: 13px; color: var(--accent-gold); font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;"></div>
+            <h2 id="hubTournamentTitle" style="font-family: 'Cinzel', serif; font-size: 30px; margin-top: 4px;"></h2>
+          </div>
+
+          <div id="hubProgressPill" class="team-scoreboard"></div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="hdr-btn" onclick="abortTournament()">Turnier beenden</button>
+          </div>
+        </div>
+
+        <!-- Siegerpodest bei Abschluss -->
+        <div id="podiumBanner" class="podium-banner" style="display: none;"></div>
+
+        <!-- Nächste spielbare Paarung -->
+        <div id="nextMatchBanner" class="next-match-box" style="display: none;"></div>
+
+        <!-- Ansichts-Tabs im Turnier -->
+        <div class="hub-tabs" id="hubViewTabs"></div>
+
+        <!-- Tab: Gruppenphase / Liga-Tabelle -->
+        <div id="hubGroupsSection" style="display: none;">
+          <div id="groupsTablesGrid" class="groups-tables-grid"></div>
+          <div class="sec-label" style="margin-top: 22px;">GRUPPENSPIELE</div>
+          <div id="groupMatchesList" class="matches-list"></div>
+        </div>
+
+        <!-- Tab: K.O.-Baum (A-Pokal / Winner & Loser / B-Pokal) -->
+        <div id="hubBracketSection" style="display: none;">
+          <div id="bracketContainer" class="bracket-scroll-wrap"></div>
+        </div>
+
+        <!-- Tab: Alle Spiele / Spielplan -->
+        <div id="hubAllMatchesSection" style="display: none;">
+          <div id="allMatchesList" class="matches-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- LIVE MATCH VIEW IM X01-LAYOUT (2 ECHTE SPIELER) -->
+    <section id="ltLiveMatchView" style="display: none;">
+      <div class="card" style="padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div id="matchFormatInfo" style="font-size: 15px; font-weight: 700; color: var(--accent-gold);">501 • DOUBLE OUT</div>
+        <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+          <div id="roundCounterInfo" style="font-size: 15px; font-weight: 700; color: var(--cream-dim);">Leg 1 • Runde 1</div>
+          <button type="button" class="hdr-btn" style="padding: 7px 14px; font-size: 14px;" onclick="backToHubFromMatch()">Zurück zum Turnier</button>
+        </div>
+      </div>
+
+      <div class="match-stage" id="matchStage">
+
+        <!-- Chalkboard Links (Spieler 1) -->
+        <div class="side-chalkboard" id="chalkColP1">
+          <div>
+            <div class="cb-head">
+              <span>Punkte</span>
+              <span>Score</span>
+              <span></span>
+            </div>
+            <div class="cb-body" id="chalkboardListP1"></div>
+          </div>
+          <div class="cb-foot" id="chalkFootP1"></div>
+        </div>
+
+        <!-- Spieler 1 -->
+        <div class="player-panel active-turn" id="panelP1">
+          <div>
+            <div class="player-header">
+              <div class="player-name">
+                <span class="turn-dot"></span><span id="p1DisplayName">SPIELER 1</span>
+                <span class="starter-badge" id="p1StarterBadge" style="display: none;">🎯 Anwurf</span>
+              </div>
+              <div class="match-badges">
+                <span class="m-badge leg-badge" id="p1LegsBadge">Legs: 0</span>
+              </div>
+            </div>
+            <div class="remaining-score" id="p1Score">501</div>
+            <div class="checkout-hint" id="p1CheckoutHint"></div>
+            <div class="player-spacer-strip" aria-hidden="true"></div>
+          </div>
+          <div class="mini-stats-4">
+            <div>Match AVG<strong id="p1MatchAvg">0.0</strong></div>
+            <div>Leg AVG<strong id="p1LegAvg">0.0</strong></div>
+            <div>Darts (Leg)<strong id="p1Darts">0</strong></div>
+            <div>Letzte Aufn.<strong id="p1LastTurn">-</strong></div>
+          </div>
+        </div>
+
+        <!-- Spieler 2 -->
+        <div class="player-panel" id="panelP2">
+          <div>
+            <div class="player-header">
+              <div class="player-name">
+                <span class="turn-dot"></span><span id="p2DisplayName">SPIELER 2</span>
+                <span class="starter-badge" id="p2StarterBadge" style="display: none;">🎯 Anwurf</span>
+              </div>
+              <div class="match-badges">
+                <span class="m-badge leg-badge" id="p2LegsBadge">Legs: 0</span>
+              </div>
+            </div>
+            <div class="remaining-score" id="p2Score">501</div>
+            <div class="checkout-hint" id="p2CheckoutHint"></div>
+            <div class="player-spacer-strip" aria-hidden="true"></div>
+          </div>
+          <div class="mini-stats-4">
+            <div>Match AVG<strong id="p2MatchAvg">0.0</strong></div>
+            <div>Leg AVG<strong id="p2LegAvg">0.0</strong></div>
+            <div>Darts (Leg)<strong id="p2Darts">0</strong></div>
+            <div>Letzte Aufn.<strong id="p2LastTurn">-</strong></div>
+          </div>
+        </div>
+
+        <!-- Chalkboard Rechts (Spieler 2) -->
+        <div class="side-chalkboard" id="chalkColP2">
+          <div>
+            <div class="cb-head">
+              <span>Punkte</span>
+              <span>Score</span>
+              <span></span>
+            </div>
+            <div class="cb-body" id="chalkboardListP2"></div>
+          </div>
+          <div class="cb-foot" id="chalkFootP2"></div>
+        </div>
+
+      </div>
+
+      <!-- Aktuelle Aufnahme, Zurück zum letzten Wurf & Weiter-Button -->
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div class="sec-label" style="margin-bottom: 0;">AKTUELLE AUFNAHME (ALLE PFEILE AUCH LEER ZUM KORRIGIEREN / NACHTRAGEN ANKLICKBAR)</div>
+          <div id="turnStatusMessage" style="font-size: 16px; font-weight: 700; color: var(--accent-green-bright);">Spieler 1 ist am Zug</div>
+        </div>
+
+        <div class="throws-row">
+          <div class="throw-box" id="throwBox1" onclick="openCorrection(0)">
+            <div class="sec-label" style="text-align: center;">PFEIL 1</div>
+            <div id="throw1" style="font-size: 22px; font-weight: 700;">-</div>
+          </div>
+          <div class="throw-box" id="throwBox2" onclick="openCorrection(1)">
+            <div class="sec-label" style="text-align: center;">PFEIL 2</div>
+            <div id="throw2" style="font-size: 22px; font-weight: 700;">-</div>
+          </div>
+          <div class="throw-box" id="throwBox3" onclick="openCorrection(2)">
+            <div class="sec-label" style="text-align: center;">PFEIL 3</div>
+            <div id="throw3" style="font-size: 22px; font-weight: 700;">-</div>
+          </div>
+        </div>
+
+        <div class="turn-controls-bar">
+          <button type="button" class="hdr-btn" id="undoLastDartBtn" onclick="undoLastThrow()" disabled>
+            ↩ Zurück zum letzten Wurf
+          </button>
+
+          <button type="button" class="next-turn-btn" id="manualNextBtn" onclick="confirmManualTurnAdvance()">
+            Nächster Spieler →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ENDGAME-ANSICHT IM X01-STIL -->
+    <section id="ltEndgameView" style="display: none;">
+      <div class="card gs-header-bar">
+        <div class="gs-meta-list" id="egMetaList"></div>
+        <div class="gs-header-actions">
+          <button type="button" class="next-turn-btn" onclick="continueFromEndgameToHub()">
+            Weiter zum Turnierbaum →
+          </button>
+        </div>
+      </div>
+
+      <div class="gs-leg-tabs" id="egLegTabs"></div>
+
+      <div class="gs-main-grid">
+        <div class="card" style="margin-bottom: 0;">
+          <div class="sec-label" id="egLeftTitle">STATISTIKEN FÜR ALLE LEGS</div>
+          <div class="gs-players-head" id="egPlayersHead"></div>
+          <div id="egMetricsTable"></div>
+          <div id="egLegBreakdownWrap" style="display: none;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom: 0;">
+          <div class="gs-right-topbar">
+            <div class="gs-subtabs" id="egSubTabs">
+              <button type="button" class="gs-subtab active" onclick="switchEgRightTab('throws', this)">Würfe</button>
+              <button type="button" class="gs-subtab" onclick="switchEgRightTab('scoring', this)">Scoring</button>
+              <button type="button" class="gs-subtab" onclick="switchEgRightTab('progression', this)">Verlauf</button>
+            </div>
+
+            <div class="gs-view-toggle" id="egHeatmapModeToggle">
+              <button type="button" class="gs-mode-btn active" onclick="switchEgHeatmapMode('heatmap', this)">Wärmekarte</button>
+              <button type="button" class="gs-mode-btn" onclick="switchEgHeatmapMode('points', this)">Trefferpunkte</button>
+            </div>
+          </div>
+
+          <div id="egTabThrows">
+            <div class="gs-boards-grid" id="egBoardsGrid"></div>
+            <div class="gs-board-note" id="egBoardNote"></div>
+          </div>
+
+          <div id="egTabScoring" style="display: none;">
+            <div id="egScoringContent"></div>
+          </div>
+
+          <div id="egTabProgression" style="display: none;">
+            <div class="gs-chart-box">
+              <div class="gs-prog-nav" id="egProgNav" style="display: none;">
+                <button type="button" class="gs-prog-nav-btn" id="egPrevLegBtn" onclick="stepEgLeg(-1)">&lt; Vorheriges Leg</button>
+                <strong id="egProgressionTitle" style="font-size: 14px; color: var(--cream);">Leg 1</strong>
+                <button type="button" class="gs-prog-nav-btn" id="egNextLegBtn" onclick="stepEgLeg(1)">Nächstes Leg &gt;</button>
+              </div>
+              <div id="egProgressionAllTitle" class="sec-label" style="margin-bottom: 10px; color: var(--accent-gold);">
+                3-DART-AVERAGE PRO LEG IM MATCH
+              </div>
+              <canvas id="egProgressionCanvas" class="gs-prog-canvas"></canvas>
+              <div class="gs-prog-legend" id="egProgLegend"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Pfeilkorrektur-Modal -->
+  <div class="modal-bg" id="corrModal" onclick="if (event.target === this) closeCorrection()">
+    <div class="modal-card">
+      <div class="sec-label" style="text-align: center; color: var(--accent-gold);" id="corrModalTitle">PFEIL KORRIGIEREN</div>
+      <div class="corr-num-grid" id="corrNumGrid"></div>
+      <div class="corr-mult-row" id="corrMultRow"></div>
+      <button type="button" class="hdr-btn" style="margin-top: 16px;" onclick="closeCorrection()">Abbrechen</button>
+    </div>
+  </div>
+
+  <script src="lokalturnier.js"></script>
+</body>
+</html>
