@@ -148,7 +148,7 @@ body {
 .snakes-board-svg text { font-family: 'Lilita One', 'Trebuchet MS', sans-serif; }
 .cell-num { font-size: 14px; fill: #fff3cf; } .cell-lbl { font-size: 14px; fill: #4a2c10; letter-spacing: .5px; }
 .start-txt { font-size: 15px; fill: #1c6b3b; letter-spacing: 1px; }
-.fin-title { font-size: 30px; fill: #5a1c12; letter-spacing: 4px; paint-order: stroke; stroke: #fff3b0; stroke-width: 4px; }
+.fin-title { font-size: 23px; fill: #5a1c12; letter-spacing: 4px; paint-order: stroke; stroke: #fff3b0; stroke-width: 4px; }
 .pawn-n { font-size: 11px; fill: #fff; paint-order: stroke; stroke: #2a1708; stroke-width: 2.4px; }
 .float { font-size: 24px; fill: #fff; paint-order: stroke; stroke: #2a1708; stroke-width: 5px; stroke-linejoin: round; animation: floatUp 1.4s cubic-bezier(.2,.8,.2,1) forwards; }
 .float.good { fill: #7dffb0; } .float.bad { fill: #ff8a80; }
