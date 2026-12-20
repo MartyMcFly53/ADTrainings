@@ -833,19 +833,30 @@ function executeLigaBotTurn() {
     let busted = false;
     const labels = [];
 
-    if (rem <= 170 && CHECKOUT_GUIDE[rem]) {
-        const isOneDart = (rem <= 40 && rem % 2 === 0) || rem === 50;
-        const pressureFactor = state.userRemaining <= 100 ? (1 - (cfg.pressureSwing || 2.5) * 0.02) : 1;
-        const prob = isOneDart
-            ? Math.min(0.65, cfg.checkoutRate * 2.1 * pressureFactor)
+    const BOGEY = new Set([169, 168, 166, 165, 163, 162, 159]);
+    const canFinishDirect = (rem === 50) || (rem <= 40 && rem % 2 === 0);
+    const canFinishGuide = rem <= 170 && !BOGEY.has(rem);
+
+    if (canFinishGuide) {
+        const pressureFactor = state.userRemaining <= 100
+            ? Math.max(0.7, 1 - (cfg.pressureSwing || 2.5) * 0.02)
+            : 1;
+        const baseRate = Math.max(cfg.checkoutRate || 0.14, 0.16);
+        const prob = canFinishDirect
+            ? Math.min(0.65, baseRate * 2.2 * pressureFactor)
             : rem <= 100
-                ? Math.min(0.38, cfg.checkoutRate * 0.95 * pressureFactor)
-                : Math.min(0.14, cfg.checkoutRate * 0.35);
+                ? Math.min(0.35, baseRate * 0.95 * pressureFactor)
+                : Math.min(0.12, baseRate * 0.3);
 
         leg.bot.checkoutAttempts += 1;
         if (Math.random() < prob) {
-            const parts = CHECKOUT_GUIDE[rem].split(" ");
-            labels.push(parts[0] || "T20", parts[1] || "T20", parts[2] || formatPointsAsDartLabel(rem, true));
+            const guide = CHECKOUT_GUIDE[rem];
+            if (guide) {
+                const parts = guide.split(" ");
+                labels.push(parts[0] || "T20", parts[1] || "T20", parts[2] || formatPointsAsDartLabel(rem, true));
+            } else {
+                labels.push("S20", "S20", formatPointsAsDartLabel(rem, true));
+            }
             rem = 0;
             checkedOut = true;
             leg.bot.checkoutHits += 1;
@@ -853,12 +864,14 @@ function executeLigaBotTurn() {
     }
 
     if (!checkedOut) {
-        const rawScore = Math.round(m.effectiveAvg + gaussianRandom() * cfg.sigma);
+        const rawScore = Math.round(m.effectiveAvg + gaussianRandom() * (cfg.sigma * 0.75));
         let scored = Math.max(0, Math.min(180, rawScore));
 
         if (rem - scored < 0 || rem - scored === 1) {
-            if (Math.random() < cfg.setupAccuracy && rem > 40) {
+            if (rem > 40 && Math.random() < cfg.setupAccuracy) {
                 scored = Math.max(0, rem - 32);
+            } else if (rem <= 40 && Math.random() < 0.45) {
+                scored = rem > 2 ? Math.min(scored, rem - 2) : 0;
             } else {
                 busted = true;
                 scored = 0;
