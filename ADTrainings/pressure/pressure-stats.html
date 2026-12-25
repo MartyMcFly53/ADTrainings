@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pressure Leg – Statistik</title>
+  <link rel="stylesheet" href="pressure.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="module-header">
+      <h1>PRESSURE STATISTIK</h1>
+      <p class="subtitle">Checkouts &amp; Sudden-Death-Resets</p>
+
+      <div class="header-actions">
+        <a href="pressure.html" class="hdr-btn">Zurück zum Spiel</a>
+        <button type="button" class="hdr-btn" onclick="clearPressureStats()">Liste leeren</button>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <div id="pressureLeaderboard"></div>
+  </div>
+
+  <script>
+    window.onload = () => {
+      const box = document.getElementById("pressureLeaderboard");
+      const rows = JSON.parse(localStorage.getItem("adtrainingsPressureHistory") || "[]").reverse();
+
+      if (!rows.length) {
+        box.innerHTML = "<div class='board-card' style='color: var(--cream-muted);'>Noch keine Pressure Legs gespeichert.</div>";
+        return;
+      }
+
+      rows.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "rank-item" + (item.cleared ? "" : " fail-item");
+        div.innerHTML = `
+          <div>
+            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">#${idx + 1} · ${item.date}</div>
+            <div style="font-size: 18px; font-weight: 700;">${item.startScore} · Limit ${item.dartLimit} Darts</div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">${item.cleared ? "Gecheckt" : "Reset"}</div>
+            <div style="font-size: 20px; font-weight: 700; color: ${item.cleared ? "#5fd38d" : "#ff7b7c"};">
+              ${item.cleared ? `${item.dartsUsed} Darts` : `${item.remaining} Rest`}
+            </div>
+          </div>
+        `;
+        box.appendChild(div);
+      });
+    };
+
+    function clearPressureStats() {
+      if (confirm("Pressure-Leg-Statistik wirklich löschen?")) {
+        localStorage.removeItem("adtrainingsPressureHistory");
+        location.reload();
+      }
+    }
+  </script>
+</body>
+</html>

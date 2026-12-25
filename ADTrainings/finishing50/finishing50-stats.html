@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FINISHING 50 — Statistik</title>
+  <link rel="stylesheet" href="finishing50.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-center">
+      <a class="nav-btn" href="../index.html">🏠 Startseite</a>
+      <div class="board-pill" id="boardStatusBadge">
+        <span class="dot"></span>
+        <span class="label">Board: Verbindet...</span>
+      </div>
+      <button type="button" class="nav-btn" id="btn-ip" title="Board-IP ändern">🌐 IP: localhost</button>
+      <button type="button" class="nav-btn" id="btn-reset-board">🔄 Reset</button>
+      <a class="nav-btn" href="finishing50.html">🎯 Spiel</a>
+      <a class="nav-btn active" href="finishing50-stats.html">📊 Stats</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="vault-door-setup stats-shell">
+      <div class="rivet tl"></div><div class="rivet tr"></div>
+      <div class="rivet bl"></div><div class="rivet br"></div>
+
+      <div class="stats-header">
+        <div>
+          <div class="tag">TRESOR-ARCHIVE</div>
+          <h2>Finishing 50 — Statistik</h2>
+        </div>
+        <button type="button" class="nav-btn danger-btn" id="btn-clear-stats">🗑 Verlauf löschen</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="stat-box">
+          <span class="k">SESSIONS</span>
+          <span class="v" id="kpi-sessions">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="k">Ø CHECKOUT-QUOTE</span>
+          <span class="v green" id="kpi-rate">0%</span>
+        </div>
+        <div class="stat-box">
+          <span class="k">HÖCHSTES FINISH</span>
+          <span class="v accent" id="kpi-peak">—</span>
+        </div>
+        <div class="stat-box">
+          <span class="k">BESTE SERIE</span>
+          <span class="v amber" id="kpi-streak">0</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="stats-table">
+          <thead>
+            <tr>
+              <th>Datum</th>
+              <th>Runden</th>
+              <th>Geknackt</th>
+              <th>Quote</th>
+              <th>Peak</th>
+              <th>Beste Serie</th>
+            </tr>
+          </thead>
+          <tbody id="stats-tbody">
+            <tr>
+              <td colspan="6" class="empty-row">Noch keine Sessions gespeichert.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="finishing50-board.js"></script>
+  <script>
+    (() => {
+      const STORAGE_KEY = "adtrainings_finishing50_stats_v1";
+      const $ = (id) => document.getElementById(id);
+
+      function getStoredIp() {
+        try {
+          return (localStorage.getItem("autodarts_ip") || "").trim() || "localhost";
+        } catch (_) {
+          return "localhost";
+        }
+      }
+
+      function syncIpButtonLabel(ip) {
+        const btn = $("btn-ip");
+        if (!btn) return;
+        const host = (ip || getStoredIp())
+          .replace(/^wss?:\/\//i, "")
+          .replace(/^https?:\/\//i, "")
+          .split("/")[0];
+        btn.textContent = `🌐 IP: ${host || "localhost"}`;
+        btn.title = `Board-IP ändern (aktuell: ${host || "localhost"})`;
+      }
+
+      function updateBoardBadge(status) {
+        const el = $("boardStatusBadge");
+        if (!el) return;
+        el.classList.remove("online", "takeout");
+        if (status === "takeout") {
+          el.classList.add("takeout");
+          el.querySelector(".label").textContent = "Bitte Pfeile ziehen";
+        } else if (status === "disconnected") {
+          el.querySelector(".label").textContent = "Board getrennt";
+        } else {
+          el.classList.add("online");
+          el.querySelector(".label").textContent = "Board: Bereit";
+        }
+      }
+
+      const board = new window.AutodartsBoardAdapter(
+        {
+          onState({ status }) {
+            updateBoardBadge(status);
+          }
+        },
+        (status) => updateBoardBadge(status)
+      );
+
+      function formatDate(iso) {
+        try {
+          return new Date(iso).toLocaleString("de-DE", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+        } catch (_) {
+          return "—";
+        }
+      }
+
+      function renderStats() {
+        let list = [];
+        try {
+          list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+          if (!Array.isArray(list)) list = [];
+        } catch (_) {
+          list = [];
+        }
+
+        $("kpi-sessions").textContent = list.length;
+
+        if (list.length === 0) {
+          $("kpi-rate").textContent = "0%";
+          $("kpi-peak").textContent = "—";
+          $("kpi-streak").textContent = "0";
+          $("stats-tbody").innerHTML = '<tr><td colspan="6" class="empty-row">Noch keine Sessions gespeichert.</td></tr>';
+          return;
+        }
+
+        const totalRounds = list.reduce((s, x) => s + (Number(x.rounds) || 0), 0);
+        const totalChecked = list.reduce((s, x) => s + (Number(x.checked) || 0), 0);
+        const avgRate = totalRounds > 0
+          ? Math.round((totalChecked / totalRounds) * 100)
+          : Math.round(list.reduce((s, x) => s + (Number(x.rate) || 0), 0) / list.length);
+        const bestPeak = Math.max(...list.map((x) => Number(x.peak) || 0));
+        const bestStreak = Math.max(...list.map((x) => Number(x.bestStreak) || 0));
+
+        $("kpi-rate").textContent = `${avgRate}%`;
+        $("kpi-peak").textContent = bestPeak > 0 ? bestPeak : "—";
+        $("kpi-streak").textContent = bestStreak;
+
+        $("stats-tbody").innerHTML = list.map((row) => {
+          const rate = Number(row.rate) || 0;
+          const rateClass = rate >= 50 ? "green" : rate >= 25 ? "amber" : "red";
+          return `
+            <tr>
+              <td>${formatDate(row.date)}</td>
+              <td>${Number(row.rounds) || 0}</td>
+              <td>${Number(row.checked) || 0}</td>
+              <td class="cell-rate ${rateClass}">${rate}%</td>
+              <td class="cell-accent">${Number(row.peak) || "—"}</td>
+              <td>${Number(row.bestStreak) || 0}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const ip = getStoredIp();
+        syncIpButtonLabel(ip);
+        board.connect(ip);
+
+        $("btn-ip").addEventListener("click", () => {
+          const current = getStoredIp();
+          const input = prompt(
+            "Board-IP / Host eingeben (leer = Fallback localhost):",
+            current === "localhost" ? "" : current
+          );
+          if (input === null) return;
+          const nextIp = input.trim() || "localhost";
+          try { localStorage.setItem("autodarts_ip", nextIp); } catch (_) {}
+          syncIpButtonLabel(nextIp);
+          board.connect(nextIp);
+        });
+
+        $("btn-reset-board").addEventListener("click", () => board.resetBoard());
+
+        $("btn-clear-stats").addEventListener("click", () => {
+          if (!confirm("Alle gespeicherten Finishing-50-Statistiken wirklich löschen?")) return;
+          try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+          renderStats();
+        });
+
+        window.addEventListener("storage", (evt) => {
+          if (evt.key === "autodarts_ip" || evt.key === null) {
+            const nextIp = getStoredIp();
+            syncIpButtonLabel(nextIp);
+            board.reconnectIfChanged();
+          }
+          if (evt.key === STORAGE_KEY || evt.key === null) {
+            renderStats();
+          }
+        });
+
+        renderStats();
+      });
+    })();
+  </script>
+</body>
+</html>

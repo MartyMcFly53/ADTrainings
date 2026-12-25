@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FINISHING 50 — Tresor</title>
+  <link rel="stylesheet" href="finishing50.css" />
+</head>
+<body>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="topbar-center">
+      <a class="nav-btn" href="../index.html">🏠 Startseite</a>
+      <div class="board-pill" id="boardStatusBadge">
+        <span class="dot"></span>
+        <span class="label">Board: Verbindet...</span>
+      </div>
+      <button type="button" class="nav-btn" id="btn-ip" title="Board-IP ändern">🌐 IP: localhost</button>
+      <button type="button" class="nav-btn" id="btn-reset-board">🔄 Reset</button>
+      <button type="button" class="nav-btn icon-only" id="btn-sound" title="Sound">🔊</button>
+      <button type="button" class="nav-btn icon-only" id="btn-hint" title="Checkout-Tipp">💡</button>
+      <a class="nav-btn" href="finishing50-stats.html">📊 Stats</a>
+      <button type="button" class="nav-btn" id="btn-back-setup">⚙️ Setup</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="setup-screen" class="vault-door-setup">
+      <div class="rivet tl"></div><div class="rivet tr"></div>
+      <div class="rivet bl"></div><div class="rivet br"></div>
+
+      <div class="setup-header">
+        <div class="tag">TRESOR-KONFIGURATION</div>
+        <h2>Finishing 50 starten</h2>
+      </div>
+
+      <div class="setup-grid">
+        <div class="field">
+          <label for="cfg-start">Startfinish (Rest)</label>
+          <div class="stepper">
+            <button type="button" data-step-target="cfg-start" data-delta="-10">-10</button>
+            <button type="button" data-step-target="cfg-start" data-delta="-1">-1</button>
+            <input type="number" id="cfg-start" min="2" max="170" value="50" />
+            <button type="button" data-step-target="cfg-start" data-delta="1">+1</button>
+            <button type="button" data-step-target="cfg-start" data-delta="10">+10</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Step hoch / runter</label>
+          <div class="chip-row" id="cfg-step-group">
+            <button type="button" class="chip" data-val="1">± 1</button>
+            <button type="button" class="chip active" data-val="5">± 5</button>
+            <button type="button" class="chip" data-val="10">± 10</button>
+            <button type="button" class="chip" data-val="20">± 20</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cfg-rounds">Runden</label>
+          <div class="stepper">
+            <button type="button" data-step-target="cfg-rounds" data-delta="-5">-5</button>
+            <button type="button" data-step-target="cfg-rounds" data-delta="-1">-1</button>
+            <input type="number" id="cfg-rounds" min="1" max="200" value="15" />
+            <button type="button" data-step-target="cfg-rounds" data-delta="1">+1</button>
+            <button type="button" data-step-target="cfg-rounds" data-delta="5">+5</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Darts pro Versuch</label>
+          <div class="chip-row" id="cfg-darts-group">
+            <button type="button" class="chip active" data-val="3">3 Darts</button>
+            <button type="button" class="chip" data-val="6">6 Darts</button>
+          </div>
+        </div>
+
+        <div class="field field-wide">
+          <label class="toggle-line">
+            <input type="checkbox" id="cfg-floor" checked />
+            <span class="toggle-box"></span>
+            <span><strong>Safe-Floor:</strong> Ziel fällt nicht unter das Startfinish</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="setup-actions">
+        <button id="btn-start" class="btn-primary">TRESOR VERIEGELN &amp; STARTEN</button>
+      </div>
+    </section>
+
+    <section id="game-screen" class="game-layout hidden">
+      <div class="status-strip">
+        <div class="stat-box"><span class="k">RUNDE</span><span class="v" id="hud-round">1 / 15</span></div>
+        <div class="stat-box"><span class="k">ZIEL-CODE</span><span class="v accent" id="hud-target">50</span></div>
+        <div class="stat-box"><span class="k">STEP</span><span class="v" id="hud-step">±5</span></div>
+        <div class="stat-box"><span class="k">GEKNACKT</span><span class="v green" id="hud-checked">0</span></div>
+        <div class="stat-box"><span class="k">SERIE</span><span class="v amber" id="hud-streak">0</span></div>
+        <div class="stat-box"><span class="k">PEAK</span><span class="v" id="hud-peak">50</span></div>
+      </div>
+
+      <div class="vault-stage" id="vault-card">
+        <div class="rivet tl"></div><div class="rivet tr"></div>
+        <div class="rivet bl"></div><div class="rivet br"></div>
+        <div class="bolts left"><div class="bolt"></div><div class="bolt"></div><div class="bolt"></div></div>
+        <div class="bolts right"><div class="bolt"></div><div class="bolt"></div><div class="bolt"></div></div>
+
+        <div class="vault-door-frame">
+          <div class="vault-wheel" id="vault-wheel">
+            <div class="spoke s1"></div><div class="spoke s2"></div><div class="spoke s3"></div><div class="spoke s4"></div>
+            <div class="wheel-ring"></div>
+          </div>
+          <div class="lcd-core">
+            <div class="lcd-status" id="vault-state-label">● VERRIEGELT ●</div>
+            <div class="lcd-number" id="remaining-display">50</div>
+            <div class="lcd-hint" id="hint-display">S18 → D16</div>
+          </div>
+        </div>
+
+        <div class="status-banner" id="status-banner">Warte auf Wurf vom Board…</div>
+        <div class="first-turn-bar hidden" id="first-turn-bar"></div>
+        <div class="dart-rack" id="dart-slots"></div>
+        <div class="rack-note">Slot antippen zum Korrigieren bis zum Takeout</div>
+      </div>
+
+      <div class="bottom-bar">
+        <div class="history-strip">
+          <span class="h-title">PROTOKOLL</span>
+          <div class="history-chips" id="history-chips"></div>
+        </div>
+        <button type="button" class="btn-takeout-confirm hidden" id="btn-force-takeout">✓ Aufnahme abschließen</button>
+      </div>
+    </section>
+
+    <div id="edit-modal" class="modal hidden">
+      <div class="vault-door-setup modal-card edit-card">
+        <div class="tag">PFEIL KORRIGIEREN</div>
+        <h3 id="edit-title">Dart #1 anpassen</h3>
+        <div class="edit-mult-row" id="edit-mult-row">
+          <button type="button" class="chip active" data-mult="1">Single</button>
+          <button type="button" class="chip" data-mult="2">Double</button>
+          <button type="button" class="chip" data-mult="3">Triple</button>
+        </div>
+        <div class="edit-num-grid" id="edit-num-grid"></div>
+        <div class="edit-extra-row">
+          <button type="button" class="chip" data-special="25">Single Bull (25)</button>
+          <button type="button" class="chip" data-special="50">Bullseye (D25)</button>
+          <button type="button" class="chip danger" data-special="0">Miss (0)</button>
+        </div>
+        <div class="modal-actions" style="margin-top: 14px;">
+          <button type="button" class="btn-secondary" id="btn-edit-cancel">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="result-modal" class="modal hidden">
+      <div class="vault-door-setup modal-card">
+        <div class="rivet tl"></div><div class="rivet tr"></div>
+        <div class="rivet bl"></div><div class="rivet br"></div>
+        <div class="tag">EINSATZ BEENDET</div>
+        <h2>Ergebnis</h2>
+        <div class="res-grid">
+          <div class="res-item"><span>Geknackt</span><strong id="res-checked">0 / 15</strong></div>
+          <div class="res-item"><span>Checkout-Quote</span><strong id="res-rate">0%</strong></div>
+          <div class="res-item"><span>Höchstes Finish</span><strong id="res-peak">50</strong></div>
+          <div class="res-item"><span>Beste Serie</span><strong id="res-streak">0</strong></div>
+          <div class="res-item"><span>Ø Darts/Checkout</span><strong id="res-avg">—</strong></div>
+          <div class="res-item"><span>End-Ziel</span><strong id="res-end">50</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-play-again" class="btn-primary">NOCHMAL SPIELEN</button>
+          <a href="finishing50-stats.html" class="btn-secondary">STATISTIK ÖFFNEN</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="finishing50-board.js"></script>
+  <script src="finishing50.js"></script>
+</body>
+</html>

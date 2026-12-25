@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pressure Leg (Sudden Death)</title>
+  <link rel="stylesheet" href="pressure.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="module-header">
+      <h1>PRESSURE LEG</h1>
+      <p class="subtitle">Sudden Death · Runden-Training mit festem Dart-Limit (Double Out)</p>
+
+      <div class="header-actions">
+        <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
+        <button type="button" class="hdr-btn active-toggle" id="btnToggleHint" onclick="toggleCheckoutHint()">Weg: AN</button>
+        <button type="button" class="hdr-btn" onclick="resetBoard()">Board Reset</button>
+        <button type="button" class="hdr-btn" onclick="location.reload()">Neustart</button>
+        <a href="pressure-stats.html" class="hdr-btn">Statistik</a>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <!-- Start-Auswahl -->
+    <section id="startScreen" class="board-card">
+      <div class="section-title">Startwert wählen</div>
+      <div class="option-grid four-col" id="startSelector">
+        <button type="button" class="seg-btn" data-start="121">121</button>
+        <button type="button" class="seg-btn selected" data-start="170">170</button>
+        <button type="button" class="seg-btn" data-start="301">301</button>
+        <button type="button" class="seg-btn" data-start="501">501</button>
+      </div>
+
+      <div class="section-title">Runden (Legs pro Session)</div>
+      <div class="option-grid four-col" id="roundsSelector">
+        <button type="button" class="seg-btn" data-rounds="5">5 Runden</button>
+        <button type="button" class="seg-btn selected" data-rounds="10">10 Runden</button>
+        <button type="button" class="seg-btn" data-rounds="20">20 Runden</button>
+        <button type="button" class="seg-btn" data-rounds="0">Endlos</button>
+      </div>
+
+      <div class="section-title">Dart-Limit (Sudden Death)</div>
+      <div class="option-grid limit-grid" id="limitSelector">
+        <button type="button" class="seg-btn" data-limit="9">9</button>
+        <button type="button" class="seg-btn selected" data-limit="12">12</button>
+        <button type="button" class="seg-btn" data-limit="15">15</button>
+        <button type="button" class="seg-btn" data-limit="18">18</button>
+        <button type="button" class="seg-btn" data-limit="21">21</button>
+        <button type="button" class="seg-btn" data-limit="24">24</button>
+        <button type="button" class="seg-btn" data-limit="25">25</button>
+      </div>
+
+      <button type="button" class="start-btn" onclick="startPressureFromUI()">Session starten</button>
+    </section>
+
+    <!-- Aktives Spiel -->
+    <section id="gameInterface" style="display: none;">
+      <div class="stage-grid">
+        <div class="board-card" id="mainPressureCard">
+          <div class="score-hero">
+            <div>
+              <div class="stat-label" id="roundLabel">Runde 1 / 10 · Restpunkte</div>
+              <div class="score-big" id="remainingScore">170</div>
+            </div>
+            <div class="checkout-pill" id="checkoutHint">T20 · T20 · BULL</div>
+          </div>
+
+          <div class="section-title" style="text-align:left;">Aufnahme-Schienen (Rest-Darts)</div>
+          <div class="pressure-rails" id="pressureRails"></div>
+
+          <div class="hud-row">
+            <div class="stat-box">
+              <div class="stat-label">Noch Darts</div>
+              <div class="stat-num" id="dartsLeft">12</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">3-Dart AVG</div>
+              <div class="stat-num" id="threeDartAvg">0.0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Geworfen</div>
+              <div class="stat-num" id="dartsThrown">0</div>
+            </div>
+          </div>
+
+          <div class="section-title" style="text-align:left; margin-top:6px;">
+            Aktuelle Aufnahme (zum Korrigieren anklicken)
+          </div>
+          <div class="throws-row">
+            <div class="throw-slot" id="throwBox0" onclick="openCorrection(0)">
+              <div class="stat-label">Pfeil 1</div>
+              <div id="throw0" style="font-size: 20px; font-weight: 700;">-</div>
+            </div>
+            <div class="throw-slot" id="throwBox1" onclick="openCorrection(1)">
+              <div class="stat-label">Pfeil 2</div>
+              <div id="throw1" style="font-size: 20px; font-weight: 700;">-</div>
+            </div>
+            <div class="throw-slot" id="throwBox2" onclick="openCorrection(2)">
+              <div class="stat-label">Pfeil 3</div>
+              <div id="throw2" style="font-size: 20px; font-weight: 700;">-</div>
+            </div>
+          </div>
+
+          <div class="action-strip">
+            <button type="button" class="hdr-btn" id="btnUndo" onclick="undoLastDart()">Undo letzter Dart</button>
+            <button type="button" class="hdr-btn" onclick="skipToNextLeg()">Runde überspringen</button>
+          </div>
+
+          <div class="status-banner" id="gameStatusInfo">Bereit für den ersten Wurf.</div>
+        </div>
+
+        <aside class="board-card">
+          <div class="section-title" style="text-align:left;">Session-Bilanz</div>
+          <div class="hud-row two-col">
+            <div class="stat-box">
+              <div class="stat-label">Serie</div>
+              <div class="stat-num streak-val" id="currentStreak">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Bester Lauf</div>
+              <div class="stat-num" id="bestStreak">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Clears / Legs</div>
+              <div class="stat-num" id="clearsRatio">0 / 0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Bestes Leg</div>
+              <div class="stat-num" id="bestDarts">-</div>
+            </div>
+          </div>
+
+          <div class="section-title" style="text-align:left; margin-top:16px;">Rundenverlauf</div>
+          <div class="history-dots" id="historyDots"></div>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <!-- Korrektur-Modal -->
+  <div class="modal-bg" id="corrModal">
+    <div class="modal-card">
+      <div class="section-title" id="corrTitle">Pfeil korrigieren</div>
+      <div class="modal-actions" id="corrOptions"></div>
+      <button type="button" class="hdr-btn" onclick="closeCorrModal()">Schließen</button>
+    </div>
+  </div>
+
+  <!-- Session-Ende-Modal -->
+  <div class="modal-bg" id="sessionEndModal">
+    <div class="modal-card">
+      <div class="section-title" style="color: #5fd38d;">SESSION BEENDET</div>
+      <h2 style="font-family: 'Cinzel', serif; font-size: 24px; margin-bottom: 10px;" id="sessionSummaryTitle"></h2>
+      <p style="color: var(--cream-muted); font-size: 14px;" id="sessionSummaryText"></p>
+      <div style="margin-top: 20px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="start-btn" style="font-size: 13px; padding: 12px 22px;" onclick="location.reload()">Neue Session</button>
+        <a href="pressure-stats.html" class="hdr-btn">Statistik</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="pressure.js"></script>
+  <script>
+    let chosenStart = 170;
+    let chosenRounds = 10;
+    let chosenLimit = 12;
+    let corrIndex = null;
+
+    function bindSelector(selectorId, onPick) {
+      document.querySelectorAll(`#${selectorId} .seg-btn`).forEach((btn) => {
+        btn.onclick = () => {
+          onPick(btn);
+          document.querySelectorAll(`#${selectorId} .seg-btn`).forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+        };
+      });
+    }
+
+    bindSelector("startSelector", (b) => { chosenStart = Number(b.dataset.start); });
+    bindSelector("roundsSelector", (b) => { chosenRounds = Number(b.dataset.rounds); });
+    bindSelector("limitSelector", (b) => { chosenLimit = Number(b.dataset.limit); });
+
+    function startPressureFromUI() {
+      startPressureSession(chosenStart, chosenRounds, chosenLimit);
+    }
+
+    function openCorrection(idx) {
+      if (state.phase !== "playing" || state.awaitingLegTakeout || idx >= state.currentTurnDarts.length) return;
+      corrIndex = idx;
+      document.getElementById("corrTitle").textContent = `Pfeil ${idx + 1} korrigieren`;
+      const opts = document.getElementById("corrOptions");
+      opts.innerHTML = "";
+
+      const presets = [
+        { text: "T20 (60)", name: "T20", num: 20, mult: 3, points: 60, isDouble: false },
+        { text: "S20 (20)", name: "S20", num: 20, mult: 1, points: 20, isDouble: false },
+        { text: "D20 (40 · Double)", name: "D20", num: 20, mult: 2, points: 40, isDouble: true },
+        { text: "D16 (32 · Double)", name: "D16", num: 16, mult: 2, points: 32, isDouble: true },
+        { text: "BULL (50 · Double)", name: "DBULL", num: 25, mult: 2, points: 50, isDouble: true },
+        { text: "MISS (0)", name: "MISS", num: 0, mult: 0, points: 0, isDouble: false, miss: true }
+      ];
+
+      presets.forEach((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-btn" + (p.miss ? " miss" : "");
+        btn.textContent = p.text;
+        btn.onclick = () => {
+          applyPressureCorrection(corrIndex, p);
+          closeCorrModal();
+        };
+        opts.appendChild(btn);
+      });
+
+      document.getElementById("corrModal").classList.add("open");
+    }
+
+    function closeCorrModal() {
+      corrIndex = null;
+      document.getElementById("corrModal").classList.remove("open");
+    }
+
+    function showSessionEndModal(summary) {
+      document.getElementById("sessionSummaryTitle").textContent =
+        `${summary.clears} / ${summary.totalLegs} Runden gecheckt`;
+      document.getElementById("sessionSummaryText").textContent =
+        `Startwert ${summary.startScore} · Limit ${summary.dartLimit} Darts · Bester Lauf: ${summary.bestStreak}`;
+      document.getElementById("sessionEndModal").classList.add("open");
+    }
+
+    function triggerPressureFlash(isWin) {
+      const card = document.getElementById("mainPressureCard");
+      if (!card) return;
+      card.classList.remove("reset-flash", "win-flash");
+      void card.offsetWidth;
+      card.classList.add(isWin ? "win-flash" : "reset-flash");
+    }
+  </script>
+</body>
+</html>
