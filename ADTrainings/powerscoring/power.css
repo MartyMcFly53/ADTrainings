@@ -49,11 +49,81 @@ h1 {
 /* ---------- Hauptbereich ---------- */
 .scolia-main { width: 100%; max-width: 850px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
 
-.scolia-total-score-container { text-align: center; position: relative; padding: 10px 40px 0; }
-.scolia-total-score-container::before { content: "Gesamtscore"; display: block; font-size: 15px; font-weight: 600; letter-spacing: 3px; color: var(--muted); margin-bottom: -6px; }
+.scolia-total-score-container {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  height: 225px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+
+.scolia-arc-gauge {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.arc-segment {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 11;
+  stroke-linecap: round;
+  transition: stroke 0.28s ease, filter 0.28s ease, opacity 0.28s ease;
+}
+
+.arc-segment.active {
+  stroke: rgba(255, 200, 61, 0.35);
+}
+
+.arc-segment.completed {
+  stroke: var(--green);
+  filter: drop-shadow(0 0 8px rgba(61, 220, 151, 0.45));
+}
+
+.scolia-total-score-overlay {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  transform: translateY(-6px);
+}
+
+.scolia-total-score-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: -2px;
+}
+
 .scolia-total-score {
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 150px; font-weight: 800; line-height: 1; letter-spacing: 2px;
-  background: linear-gradient(180deg, #fff 30%, #ffd86b); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 22px rgba(255,200,61,.25));
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-size: 118px;
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: 2px;
+  background: linear-gradient(180deg, #fff 30%, #ffd86b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 22px rgba(255, 200, 61, 0.22));
+}
+
+@media (max-width: 520px) {
+  .scolia-total-score-container {
+    max-width: 340px;
+    height: 185px;
+  }
+  .scolia-total-score {
+    font-size: 92px;
+  }
 }
 
 .scolia-rounds-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; width: 100%; }
