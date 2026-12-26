@@ -170,6 +170,35 @@ function changeBoardIp() {
     }
 }
 
+/* ---------- CALLER LOKAL ---------- */
+function getCallerEngine() {
+    return (
+        window.ADCaller ||
+        window.callerEngine ||
+        Object.values(window).find(
+            (v) => v && typeof v === "object" && v.constructor && v.constructor.name === "CallerEngine"
+        ) ||
+        null
+    );
+}
+
+function callCaller(method, ...args) {
+    const engine = getCallerEngine();
+    if (!engine || typeof engine[method] !== "function") return;
+    try {
+        engine[method](...args);
+    } catch (_) {}
+}
+
+function mountCallerInLocalTournament(containerId = "callerMount") {
+    const engine = getCallerEngine();
+    const mount = document.getElementById(containerId);
+    if (!engine || !mount) return null;
+    if (typeof engine.mountUI === "function") engine.mountUI(mount);
+    if (typeof engine.syncUI === "function") engine.syncUI();
+    return engine;
+}
+
 /* ---------- SETUP & TEILNEHMER ---------- */
 function resetToSetupView() {
     state.phase = "setup";
@@ -415,7 +444,7 @@ function createMatchObject(opts) {
         targetLegs: opts.targetLegs || 2,
         p1Id: opts.p1Id || null,
         p2Id: opts.p2Id || null,
-        p1Source: opts.p1Source || null, // { type: "winner"|"loser"|"group", matchId, groupIndex, rank }
+        p1Source: opts.p1Source || null,
         p2Source: opts.p2Source || null,
         p1Legs: 0,
         p2Legs: 0,
@@ -449,7 +478,6 @@ function buildSingleKoMatches(stageKey, prefix, entrants, dist, includeThirdPlac
     const matches = [];
     const roundsCount = Math.log2(size);
 
-    // Standard-Setzreihenfolge für Bracket-Slots
     function seedOrder(sz) {
         let ord = [1, 2];
         while (ord.length < sz) {
@@ -466,7 +494,6 @@ function buildSingleKoMatches(stageKey, prefix, entrants, dist, includeThirdPlac
 
     const slots = seedOrder(size).map(seedNum => entrants[seedNum - 1] || null);
 
-    // Runde 1
     const r1Count = size / 2;
     const r1Ids = [];
     for (let i = 0; i < r1Count; i++) {
@@ -474,7 +501,7 @@ function buildSingleKoMatches(stageKey, prefix, entrants, dist, includeThirdPlac
         const e2 = slots[i * 2 + 1];
         const id = `${prefix}_r0_m${i}`;
         r1Ids.push(id);
-        const m = createMatchObject({
+        matches.push(createMatchObject({
             id,
             stage: stageKey,
             roundIndex: 0,
@@ -484,8 +511,7 @@ function buildSingleKoMatches(stageKey, prefix, entrants, dist, includeThirdPlac
             p2Id: e2?.id || null,
             p1Source: e1?.source || null,
             p2Source: e2?.source || null
-        });
-        matches.push(m);
+        }));
     }
 
     let prevIds = r1Ids;
@@ -507,7 +533,6 @@ function buildSingleKoMatches(stageKey, prefix, entrants, dist, includeThirdPlac
             }));
         }
 
-        // Spiel um Platz 3 parallel zum Finale
         if (roundSize === 2 && includeThirdPlace && prevIds.length === 2) {
             matches.push(createMatchObject({
                 id: `${prefix}_third`,
@@ -531,7 +556,6 @@ function buildDoubleKoMatches(entrants, dist) {
     const matches = [];
     const wbRounds = Math.log2(size);
 
-    // Winner-Bracket aufbauen
     const wbRoundIds = [];
     const r0Count = size / 2;
     const r0Ids = [];
@@ -544,7 +568,7 @@ function buildDoubleKoMatches(entrants, dist) {
             id,
             stage: "wb",
             roundIndex: 0,
-            roundName: `WB Runde 1`,
+            roundName: "WB Runde 1",
             targetLegs: dist.ko,
             p1Id: e1?.id || null,
             p2Id: e2?.id || null
@@ -572,11 +596,9 @@ function buildDoubleKoMatches(entrants, dist) {
         wbRoundIds.push(ids);
     }
 
-    // Loser-Bracket aufbauen: (wbRounds - 1) * 2 Runden
     let lbPrevIds = [];
     let lbRoundIdx = 0;
 
-    // LB Runde 1: Verlierer aus WB R0 gegeneinander
     const wbR0 = wbRoundIds[0];
     const lb0Ids = [];
     for (let i = 0; i < wbR0.length / 2; i++) {
@@ -597,7 +619,6 @@ function buildDoubleKoMatches(entrants, dist) {
 
     for (let w = 1; w < wbRounds; w++) {
         const wbDropIds = wbRoundIds[w];
-        // Drop-Runde: LB-Gewinner vs. WB-Verlierer
         const dropIds = [];
         for (let i = 0; i < lbPrevIds.length; i++) {
             const id = `lb_r${lbRoundIdx}_m${i}`;
@@ -615,7 +636,6 @@ function buildDoubleKoMatches(entrants, dist) {
         lbPrevIds = dropIds;
         lbRoundIdx++;
 
-        // Halbierungsrunde im LB (falls noch > 1 Match)
         if (lbPrevIds.length > 1) {
             const halfIds = [];
             for (let i = 0; i < lbPrevIds.length / 2; i++) {
@@ -636,7 +656,6 @@ function buildDoubleKoMatches(entrants, dist) {
         }
     }
 
-    // Grand Final
     const wbFinalId = wbRoundIds[wbRoundIds.length - 1][0];
     const lbFinalId = lbPrevIds[0];
     matches.push(createMatchObject({
@@ -653,6 +672,8 @@ function buildDoubleKoMatches(entrants, dist) {
 }
 
 function createAndStartTournament() {
+    callCaller("unlock");
+
     const orderedPlayers = ltSetup.seeding === "random"
         ? shuffleArray(ltSetup.players)
         : [...ltSetup.players];
@@ -703,7 +724,6 @@ function createAndStartTournament() {
         for (let g = 0; g < gCount; g++) {
             groups.push({ index: g, name: `Gruppe ${letters[g]}`, playerIds: [] });
         }
-        // Snake-Verteilung auf Gruppen
         orderedPlayers.forEach((p, idx) => {
             const cycle = Math.floor(idx / gCount);
             const rem = idx % gCount;
@@ -729,7 +749,6 @@ function createAndStartTournament() {
             }
         });
 
-        // A-Pokal Überkreuz-Entrants (Top 2 pro Gruppe)
         const aEntrants = [];
         for (let g = 0; g < gCount; g += 2) {
             if (g + 1 < gCount) {
@@ -744,7 +763,6 @@ function createAndStartTournament() {
         }
         matches.push(...buildSingleKoMatches("ko_a", "koa", aEntrants, dist, fmt === "grandslam" && ltSetup.thirdPlace));
 
-        // B-Pokal für Plätze 3 & 4 der Gruppen
         if (fmt === "grandslam_b") {
             const bEntrants = [];
             groups.forEach(grp => {
@@ -932,7 +950,6 @@ function propagateTournamentProgress() {
                 }
             }
 
-            // Freilos-Behandlung (wenn kein Source vorhanden ist und eine Seite leer bleibt)
             if (!m.winnerId) {
                 const p1Empty = !m.p1Id && !m.p1Source;
                 const p2Empty = !m.p2Id && !m.p2Source;
@@ -954,14 +971,17 @@ function propagateTournamentProgress() {
                     changed = true;
                 } else if (m.p1Id === "__BYE__" && m.p2Id && m.p2Id !== "__BYE__") {
                     m.winnerId = m.p2Id;
+                    m.loserId = null;
                     m.isBye = true;
                     changed = true;
                 } else if (m.p2Id === "__BYE__" && m.p1Id && m.p1Id !== "__BYE__") {
                     m.winnerId = m.p1Id;
+                    m.loserId = null;
                     m.isBye = true;
                     changed = true;
                 } else if (m.p1Id === "__BYE__" && m.p2Id === "__BYE__") {
                     m.winnerId = "__BYE__";
+                    m.loserId = null;
                     m.isBye = true;
                     changed = true;
                 }
@@ -1009,7 +1029,6 @@ function renderTournamentHub() {
       <strong style="color: var(--accent-green-bright); font-size: 22px;">${doneCount} / ${realMatches.length}</strong>
     `;
 
-    // Nächste spielbare Paarung
     const playableMatches = realMatches.filter(m => !m.winnerId && m.p1Id && m.p2Id);
     const nextMatch = playableMatches[0] || null;
     const nextBanner = document.getElementById("nextMatchBanner");
@@ -1039,7 +1058,6 @@ function renderTournamentHub() {
         podiumBanner.style.display = "none";
     }
 
-    // Tabs aufbauen
     const tabs = [];
     if (t.groups.length > 0) {
         tabs.push({ key: "groups", label: t.format === "round_robin" ? "Liga-Tabelle" : "Gruppenphase" });
@@ -1285,6 +1303,8 @@ function startTournamentMatch(matchId) {
     const m = activeTournament.matches.find(x => x.id === matchId);
     if (!m || !m.p1Id || !m.p2Id) return;
 
+    callCaller("unlock");
+
     activeTournament.activeMatchId = matchId;
     m.startedAt = Date.now();
     m.durationFormatted = "-";
@@ -1336,6 +1356,7 @@ function backToHubFromMatch() {
 
 function beginNextLegInMatch(starter) {
     if (!activeTournament) return;
+    callCaller("clear");
     const m = activeTournament.matches.find(x => x.id === activeTournament.activeMatchId);
     const startPts = activeTournament.startScore;
 
@@ -1452,6 +1473,7 @@ function confirmManualTurnAdvance() {
             state.chalkP2Rows.push({ pointsText: String(scored), scoreAfter: remAfter, dartsTotal: state.p2LegDarts, isFinish: false });
             recordLegTurn(leg.p2, scored, dartsUsed, remAfter, false);
         }
+        callCaller("turn", scored, remAfter);
     }
 
     state.waitingForTakeout = false;
@@ -1517,6 +1539,7 @@ function estimateCoordsForDart(parsed) {
 }
 
 function processMatchDart(dart, skipSnapshot = false) {
+    callCaller("unlock");
     if (!skipSnapshot) pushUndoSnapshot();
 
     const m = activeTournament.matches.find(x => x.id === activeTournament.activeMatchId);
@@ -1570,6 +1593,7 @@ function processMatchDart(dart, skipSnapshot = false) {
             state.chalkP2Rows.push({ pointsText: "BUST", scoreAfter: state.p2Remaining, dartsTotal: state.p2LegDarts, isFinish: false });
         }
         recordLegTurn(pDetail, 0, dartsUsed, state.turnStartRemaining, false);
+        callCaller("bust");
         state.waitingForTakeout = true;
         updateBoardBadge("takeout", true);
         updateMatchScoreboardUI();
@@ -1589,6 +1613,7 @@ function processMatchDart(dart, skipSnapshot = false) {
             pDetail.checkoutAttempts += 1;
         }
         recordLegTurn(pDetail, scored, dartsUsed, 0, true);
+        callCaller("gameShot");
 
         if (isP1) {
             state.p1LegPoints += scored;
@@ -1608,6 +1633,7 @@ function processMatchDart(dart, skipSnapshot = false) {
     if (state.currentTurnDarts.length === 3) {
         const scored = state.turnStartRemaining - nextRem;
         recordLegTurn(pDetail, scored, 3, nextRem, false);
+        callCaller("turn", scored, nextRem);
 
         if (isP1) {
             state.p1LegPoints += scored;
@@ -2449,6 +2475,7 @@ window.addEventListener("resize", () => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
+    mountCallerInLocalTournament("callerMount");
     renderSavedRosterChips();
     validateSetupState();
 
