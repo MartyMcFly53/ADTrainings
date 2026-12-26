@@ -108,6 +108,35 @@ let matchState = {
     opponent: null
 };
 
+/* ---------- CALLER LOKAL ---------- */
+function getCallerEngine() {
+    return (
+        window.ADCaller ||
+        window.callerEngine ||
+        Object.values(window).find(
+            (v) => v && typeof v === "object" && v.constructor && v.constructor.name === "CallerEngine"
+        ) ||
+        null
+    );
+}
+
+function callCaller(method, ...args) {
+    const engine = getCallerEngine();
+    if (!engine || typeof engine[method] !== "function") return;
+    try {
+        engine[method](...args);
+    } catch (_) {}
+}
+
+function mountCallerInTournament(containerId = "callerMount") {
+    const engine = getCallerEngine();
+    const mount = document.getElementById(containerId);
+    if (!engine || !mount) return null;
+    if (typeof engine.mountUI === "function") engine.mountUI(mount);
+    if (typeof engine.syncUI === "function") engine.syncUI();
+    return engine;
+}
+
 /* ---------- SVG Comic-Avatar & Wappen-Logo Generator ---------- */
 function renderClubEmblemSvg(emblem, color, size = 24) {
     const shapes = {
@@ -339,6 +368,7 @@ function resetBotRosterDefaults() {
     refreshSetupPreview();
     if (activeTour) renderTourHub();
 }
+
 /* ---------- Turnier-Erstellung & Struktur ---------- */
 function getRoundTargets(format, scale) {
     const mult = scale === "short" ? -1 : (scale === "long" ? 1 : 0);
@@ -380,6 +410,8 @@ function shuffleArray(arr) {
 }
 
 function createAndStartTournament() {
+    callCaller("unlock");
+
     tourSetup.humanName = (document.getElementById("humanNameInput").value || "DU").trim() || "DU";
     tourSetup.humanNick = (document.getElementById("humanNickInput").value || "THE CONTENDER").trim() || "THE CONTENDER";
     tourSetup.lengthScale = document.getElementById("lengthScaleSelect").value || "standard";
@@ -944,6 +976,8 @@ function launchNextUserTourMatch() {
     const nextUser = findNextPlayableUserMatch();
     if (!nextUser) return;
 
+    callCaller("unlock");
+
     currentMatchRef = nextUser;
     const m = nextUser.match;
     const oppId = m.p1Id === "human" ? m.p2Id : m.p1Id;
@@ -1080,6 +1114,8 @@ function processBullDart(dart) {
 
 /* ---------- X01 501 Double Out Leg-Logik im Turnier ---------- */
 function beginNewTourLeg(starter, requireTakeout) {
+    callCaller("clear");
+
     userUndoStack = [];
     matchState.phase = "playing";
     matchState.activePlayer = starter;
@@ -1158,6 +1194,7 @@ function confirmManualTurnAdvance() {
         activeTour.userStats.totalDarts += darts;
         matchState.userLastTurnText = String(scored);
         matchState.chalkUserRows.push({ pointsText: String(scored), scoreAfter: matchState.userRemaining, dartsTotal: matchState.userLegDarts, isFinish: false });
+        callCaller("turn", scored, matchState.userRemaining);
     }
     matchState.waitingForTakeout = false;
     matchState.lastBoardThrowsCount = 0;
@@ -1166,6 +1203,7 @@ function confirmManualTurnAdvance() {
 }
 
 function processHumanTourDart(dart, skipSnapshot = false) {
+    callCaller("unlock");
     if (!skipSnapshot) pushTourUndoSnapshot();
     const parsed = parseDartData(dart);
     const remBefore = matchState.userRemaining;
@@ -1196,6 +1234,7 @@ function processHumanTourDart(dart, skipSnapshot = false) {
         activeTour.userStats.totalDarts += used;
         matchState.userLastTurnText = "BUST";
         matchState.chalkUserRows.push({ pointsText: "BUST", scoreAfter: matchState.userRemaining, dartsTotal: matchState.userLegDarts, isFinish: false });
+        callCaller("bust");
         matchState.waitingForTakeout = true;
         updateBoardBadge("takeout", true);
         document.getElementById("turnStatusMessage").textContent = "BUST! Bitte Pfeile ziehen";
@@ -1219,6 +1258,7 @@ function processHumanTourDart(dart, skipSnapshot = false) {
         if (scored === 180) activeTour.userStats.count180++;
         matchState.userLastTurnText = `${scored} (Check)`;
         matchState.chalkUserRows.push({ pointsText: String(scored), scoreAfter: 0, dartsTotal: matchState.userLegDarts, isFinish: true });
+        callCaller("gameShot");
         handleTourLegWon("user");
         return;
     }
@@ -1234,6 +1274,7 @@ function processHumanTourDart(dart, skipSnapshot = false) {
         if (scored === 180) activeTour.userStats.count180++;
         matchState.userLastTurnText = String(scored);
         matchState.chalkUserRows.push({ pointsText: String(scored), scoreAfter: matchState.userRemaining, dartsTotal: matchState.userLegDarts, isFinish: false });
+        callCaller("turn", scored, matchState.userRemaining);
         matchState.waitingForTakeout = true;
         updateBoardBadge("takeout", true);
         document.getElementById("turnStatusMessage").textContent = `Aufnahme: ${scored} Pkt. – Pfeile ziehen`;
@@ -1342,9 +1383,13 @@ function executeTourBotTurn() {
     updateTourScoreboardUI();
 
     if (checkedOut) {
+        callCaller("gameShot");
         handleTourLegWon("bot");
         return;
     }
+
+    if (busted) callCaller("bust");
+    else callCaller("turn", scored, rem);
 
     if (matchState.legStarter === "user") matchState.roundNumber++;
     matchState.activePlayer = "user";
@@ -1942,29 +1987,8 @@ function changeBoardIp() {
     }
 }
 
-function saveHumanProfile() {
-    const nameVal = (document.getElementById("humanNameInput")?.value || "").trim() || "DU";
-    const nickVal = (document.getElementById("humanNickInput")?.value || "").trim() || "THE CONTENDER";
-    tourSetup.humanName = nameVal;
-    tourSetup.humanNick = nickVal;
-    localStorage.setItem("tourHumanProfile", JSON.stringify({ name: nameVal, nick: nickVal }));
-}
-
-function loadHumanProfile() {
-    const raw = localStorage.getItem("tourHumanProfile");
-    if (!raw) return;
-    try {
-        const parsed = JSON.parse(raw);
-        if (parsed.name) tourSetup.humanName = parsed.name;
-        if (parsed.nick) tourSetup.humanNick = parsed.nick;
-        const nameInput = document.getElementById("humanNameInput");
-        const nickInput = document.getElementById("humanNickInput");
-        if (nameInput) nameInput.value = tourSetup.humanName;
-        if (nickInput) nickInput.value = tourSetup.humanNick;
-    } catch (e) {}
-}
-
 document.addEventListener("DOMContentLoaded", () => {
+    mountCallerInTournament("callerMount");
     loadHumanProfile();
     refreshSetupPreview();
     updateLastTourButtonVisibility();
