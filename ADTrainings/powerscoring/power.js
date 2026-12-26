@@ -6,6 +6,7 @@
 ========================================== */
 
 const MAX_ROUNDS = 10;
+const POWER_SOUND_KEY = "powerScoringSoundEnabled";
 
 let boardIp = localStorage.getItem("autodarts_ip") || "192.168.2.91";
 const ws = new WebSocket(`ws://${boardIp}:3180/api/events`);
@@ -15,8 +16,130 @@ const state = {
     currentRound: 1,      // 1 bis 10
     throws: [],           // Alle Würfe der aktuellen Einheit
     waitingForTakeout: false,
-    sessionFinished: false
+    sessionFinished: false,
+    soundEnabled: localStorage.getItem(POWER_SOUND_KEY) !== "false"
 };
+
+let audioCtx = null;
+
+/* ---------- CALLER & SOUND (Power-Scoring-Variante) ---------- */
+function getCallerEngine() {
+    return (
+        window.ADCaller ||
+        window.callerEngine ||
+        Object.values(window).find(
+            (v) => v && typeof v === "object" && v.constructor && v.constructor.name === "CallerEngine"
+        ) ||
+        null
+    );
+}
+
+function callCaller(method, ...args) {
+    if (!state.soundEnabled) return;
+    const engine = getCallerEngine();
+    if (!engine || typeof engine[method] !== "function") return;
+    try {
+        engine[method](...args);
+    } catch (_) {}
+}
+
+function mountCallerInPower(containerId = "callerMount") {
+    const engine = getCallerEngine();
+    const mount = document.getElementById(containerId);
+    if (!engine || !mount) return null;
+    if (typeof engine.mountUI === "function") engine.mountUI(mount);
+    if (typeof engine.syncUI === "function") engine.syncUI();
+    return engine;
+}
+
+function ensureAudioContext() {
+    if (!state.soundEnabled) return null;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+}
+
+function playTone(freq, duration = 0.12, type = "triangle", gainPeak = 0.12, delay = 0) {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(start);
+    osc.stop(start + duration + 0.02);
+}
+
+function playPowerCue(cue, visitSum = 0) {
+    if (!state.soundEnabled) return;
+
+    const engine = getCallerEngine();
+    if (engine) {
+        const totalScore = state.throws.reduce((s, t) => s + t.score, 0);
+        if (cue === "dart_triple") callCaller("dart", "T");
+        else if (cue === "dart_bull") callCaller("dart", "BULL");
+        else if (cue === "visit_180") callCaller("turn", 180, totalScore);
+        else if (cue === "visit_high") callCaller("turn", visitSum, totalScore);
+        else if (cue === "visit_low") callCaller("turn", visitSum, totalScore);
+        else if (cue === "session_done") callCaller("gameShot");
+        return;
+    }
+
+    if (cue === "dart_triple") {
+        playTone(740, 0.09, "sine", 0.11);
+    } else if (cue === "dart_bull") {
+        playTone(880, 0.11, "triangle", 0.12);
+    } else if (cue === "visit_180") {
+        playTone(587.33, 0.12, "triangle", 0.14, 0);
+        playTone(783.99, 0.12, "triangle", 0.14, 0.11);
+        playTone(1046.5, 0.26, "triangle", 0.16, 0.22);
+    } else if (cue === "visit_high") {
+        playTone(659.25, 0.11, "triangle", 0.12, 0);
+        playTone(880, 0.18, "triangle", 0.13, 0.1);
+    } else if (cue === "visit_low") {
+        playTone(260, 0.16, "sine", 0.09, 0);
+    } else if (cue === "session_done") {
+        playTone(523.25, 0.13, "triangle", 0.13, 0);
+        playTone(659.25, 0.13, "triangle", 0.13, 0.13);
+        playTone(783.99, 0.13, "triangle", 0.13, 0.26);
+        playTone(1046.5, 0.35, "triangle", 0.15, 0.39);
+    }
+}
+
+function updateSoundButtonUI() {
+    const btn = document.getElementById("soundToggleBtn");
+    if (!btn) return;
+    btn.textContent = state.soundEnabled ? "Sound: AN" : "Sound: AUS";
+    btn.classList.toggle("muted", !state.soundEnabled);
+}
+
+function togglePowerSound() {
+    state.soundEnabled = !state.soundEnabled;
+    localStorage.setItem(POWER_SOUND_KEY, String(state.soundEnabled));
+    updateSoundButtonUI();
+    if (state.soundEnabled) {
+        callCaller("unlock");
+        playTone(660, 0.08, "sine", 0.09);
+        showFlash("Power-Scoring Sound aktiviert");
+    } else {
+        showFlash("Power-Scoring Sound stummgeschaltet");
+    }
+}
 
 ws.onopen = () => {
     updateBoardStatusUI("ready", false);
@@ -49,6 +172,7 @@ ws.onmessage = (msg) => {
                 const roundThrows = getCurrentRoundThrows();
                 if (roundThrows.length === 3 && state.currentRound < MAX_ROUNDS) {
                     state.currentRound++;
+                    callCaller("clear");
                 } else if (roundThrows.length === 3 && state.currentRound === MAX_ROUNDS) {
                     finishPowerSession();
                 }
@@ -131,12 +255,20 @@ function registerThrow(hit) {
     const roundThrows = getCurrentRoundThrows();
     if (roundThrows.length >= 3 || state.sessionFinished) return;
 
+    callCaller("unlock");
+
     state.throws.push({
         id: crypto.randomUUID(),
         value: hit.display,
         score: hit.score,
         isTriple: hit.isTriple
     });
+
+    const updatedRoundThrows = getCurrentRoundThrows();
+    if (updatedRoundThrows.length < 3) {
+        if (hit.display === "DBULL" || hit.display === "SBULL") playPowerCue("dart_bull");
+        else if (hit.isTriple) playPowerCue("dart_triple");
+    }
 
     checkRoundCompletion();
     updateUI();
@@ -147,12 +279,19 @@ function checkRoundCompletion() {
     if (updatedRoundThrows.length === 3) {
         state.waitingForTakeout = true;
         const visitSum = updatedRoundThrows.reduce((s, t) => s + t.score, 0);
+
+        if (visitSum === 180) playPowerCue("visit_180", visitSum);
+        else if (visitSum >= 100) playPowerCue("visit_high", visitSum);
+        else if (visitSum === 0) playPowerCue("visit_low", visitSum);
+        else callCaller("turn", visitSum, state.throws.reduce((s, t) => s + t.score, 0));
+
         showFlash(`Aufnahme ${state.currentRound}: ${visitSum} Punkte – Bitte Pfeile ziehen`);
     }
 }
 
 function finishPowerSession() {
     state.sessionFinished = true;
+    playPowerCue("session_done");
 
     const totalScore = state.throws.reduce((sum, t) => sum + t.score, 0);
     const totalDarts = state.throws.length;
@@ -161,7 +300,7 @@ function finishPowerSession() {
 
     const sessionRecord = {
         id: Date.now() + "-" + Math.random().toString(36).slice(2),
-        date: new Date().toLocaleDateString() + " " + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        date: new Date().toLocaleDateString() + " " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         timestamp: Date.now(),
         totalScore: totalScore,
         average: parseFloat(threeDartAvg),
@@ -204,6 +343,8 @@ function finishPowerSession() {
 }
 
 function startNewPowerSession() {
+    callCaller("unlock");
+    callCaller("clear");
     document.getElementById("sessionFinishedModal").classList.add("hidden");
     state.currentRound = 1;
     state.throws = [];
@@ -220,12 +361,65 @@ function updateUI() {
     document.getElementById("totalScore").textContent = totalScore;
     document.getElementById("averageDisplay").textContent = avg;
 
+    renderArcGauge();
     renderRoundsGrid();
     renderCurrentVisitThrows();
     updateFooterStats();
 }
 
-// 10 Runden Raster
+function polarToCartesian(cx, cy, r, angleInDegrees) {
+    const angleInRadians = (angleInDegrees * Math.PI) / 180.0;
+    return {
+        x: cx + r * Math.cos(angleInRadians),
+        y: cy + r * Math.sin(angleInRadians)
+    };
+}
+
+function describeArcSegment(cx, cy, r, startAngle, endAngle) {
+    const start = polarToCartesian(cx, cy, r, endAngle);
+    const end = polarToCartesian(cx, cy, r, startAngle);
+    const largeArcFlag = endAngle - startAngle <= 180 ? "0" : "1";
+    return ["M", start.x.toFixed(2), start.y.toFixed(2), "A", r, r, 0, largeArcFlag, 0, end.x.toFixed(2), end.y.toFixed(2)].join(" ");
+}
+
+function renderArcGauge() {
+    const group = document.getElementById("scoliaArcSegments");
+    if (!group) return;
+
+    const cx = 210;
+    const cy = 195;
+    const radius = 165;
+    const totalStartAngle = 185;
+    const totalEndAngle = 355;
+    const totalSpan = totalEndAngle - totalStartAngle;
+    const gapAngle = 4.2;
+    const segmentSpan = (totalSpan - gapAngle * (MAX_ROUNDS - 1)) / MAX_ROUNDS;
+
+    if (group.children.length !== MAX_ROUNDS) {
+        group.innerHTML = "";
+        for (let r = 1; r <= MAX_ROUNDS; r++) {
+            const segStart = totalStartAngle + (r - 1) * (segmentSpan + gapAngle);
+            const segEnd = segStart + segmentSpan;
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", describeArcSegment(cx, cy, radius, segStart, segEnd));
+            path.setAttribute("class", "arc-segment");
+            path.dataset.round = String(r);
+            group.appendChild(path);
+        }
+    }
+
+    Array.from(group.children).forEach((path) => {
+        const r = Number(path.dataset.round);
+        const startIdx = (r - 1) * 3;
+        const roundThrows = state.throws.slice(startIdx, startIdx + 3);
+        const isCompleted = roundThrows.length === 3;
+        const isActive = !isCompleted && r === state.currentRound && !state.sessionFinished;
+
+        path.classList.toggle("completed", isCompleted);
+        path.classList.toggle("active", isActive);
+    });
+}
+
 function renderRoundsGrid() {
     const container = document.getElementById("scoliaRoundsGrid");
     if (!container) return;
@@ -254,7 +448,6 @@ function renderRoundsGrid() {
     }
 }
 
-// Die 3 Würfe unten: IMMER klickbar (auch wenn noch kein Wurf erkannt wurde!)
 function renderCurrentVisitThrows() {
     const container = document.getElementById("lastThrows");
     if (!container) return;
@@ -279,7 +472,6 @@ function renderCurrentVisitThrows() {
                 <div class="throw-hit">-</div>
                 <div class="throw-score">Pfeil ${i + 1} (Klick zum Eintragen)</div>
             `;
-            // Klick auf leeren Slot öffnet ebenfalls das Modal (Standard: MISS)
             card.onclick = () => openCorrectionModal(null, "MISS", i);
         }
         container.appendChild(card);
@@ -401,7 +593,6 @@ function saveCorrection() {
     const parsed = parseSegmentFromString(newVal);
 
     if (selectedThrowId) {
-        // Bestehenden Wurf korrigieren
         const t = state.throws.find(item => item.id === selectedThrowId);
         if (t) {
             t.value = parsed.display;
@@ -410,9 +601,6 @@ function saveCorrection() {
             showFlash("Wurf korrigiert");
         }
     } else if (selectedSlotIndex !== null) {
-        // Leeren Slot manuell auffüllen (falls z. B. Pfeil 2 oder 3 nicht erkannt wurde)
-        const currentThrows = getCurrentRoundThrows();
-        // Falls z. B. Pfeil 3 angeklickt wurde, obwohl Pfeil 2 auch noch fehlt, füllen wir fehlende Slots davor mit MISS auf
         while (getCurrentRoundThrows().length < selectedSlotIndex) {
             state.throws.push({
                 id: crypto.randomUUID(),
@@ -452,6 +640,8 @@ function parseSegmentFromString(val) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    mountCallerInPower("callerMount");
+    updateSoundButtonUI();
     populateCorrectionDropdown();
     document.getElementById("saveCorrectionBtn").addEventListener("click", saveCorrection);
     document.getElementById("cancelCorrectionBtn").addEventListener("click", closeCorrectionModal);

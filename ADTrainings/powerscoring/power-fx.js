@@ -1,16 +1,24 @@
 "use strict";
 /* ==========================================
    POWER FX – Animationen und Sound für Aufnahmen über 100 und 180.
-   Hängt sich an power.js, die Spiellogik bleibt unverändert. Nach power.js laden.
-
-   Eigener Ansager-Sound: Lege eine Datei  sounds/180.mp3  neben power.html ab,
-   dann wird sie bei 180 abgespielt. Ohne Datei nutzt die Seite Fanfare, Publikum
-   und eine synthetische Ansager-Stimme (Sprachausgabe des Browsers).
+   Nutzt sounds/caller.js (adtrainings_caller_mode: eng | de | local | off).
 ========================================== */
 (() => {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (id) => document.getElementById(id);
   const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); el.addEventListener("animationend", () => el.classList.remove(cls), { once: true }); };
+
+  function getCallerMode() {
+    if (window.ADCaller && typeof window.ADCaller.getMode === "function") {
+      return window.ADCaller.getMode();
+    }
+    const saved = localStorage.getItem("adtrainings_caller_mode");
+    return ["eng", "de", "local", "off"].includes(saved) ? saved : "eng";
+  }
+
+  function isSoundActive() {
+    return soundOn && getCallerMode() !== "off";
+  }
 
   /* ---------- Sound ---------- */
   let AC = null, soundOn = localStorage.getItem("power_sound") !== "off";
@@ -34,26 +42,38 @@
     src.connect(f).connect(g).connect(AC.destination); src.start(t);
   }
   function soundTon() {
-    if (!soundOn || !audio()) return; const t = AC.currentTime + .02;
+    if (!isSoundActive() || !audio()) return; const t = AC.currentTime + .02;
     tone(659.25, t, .25, "triangle", .16); tone(880, t + .1, .4, "triangle", .16); tone(1318.5, t + .2, .5, "sine", .07);
     noise(t, 1.2, { peak: .1, freq: 2600, q: .4, swell: .2, type: "highpass" });
   }
-  function say(text) {
-    if (!("speechSynthesis" in window)) return;
-    const vs = speechSynthesis.getVoices();
-    const v = vs.find(x => /en-GB/i.test(x.lang) && /male|daniel|george|ryan|arthur/i.test(x.name)) || vs.find(x => /en-GB/i.test(x.lang)) || vs.find(x => /^en/i.test(x.lang));
-    const u = new SpeechSynthesisUtterance(text); if (v) u.voice = v; u.lang = v ? v.lang : "en-GB"; u.rate = .78; u.pitch = .55; u.volume = 1;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
-  }
-  function synth180() {
-    if (!audio()) { say("One hundred and... eighty!"); return; } const t = AC.currentTime + .02;
+  function synth180Fanfare() {
+    if (!isSoundActive() || !audio()) return; const t = AC.currentTime + .02;
     [261.63, 329.63, 392].forEach((f, i) => brass(f, t + i * .16, .14, .5));
     [261.63, 329.63, 392, 523.25].forEach(f => brass(f, t + .5, 1.5, .55));
     noise(t + .1, 3.6, { peak: .34, freq: 700, q: .5, swell: .25 }); noise(t + .1, 3.6, { peak: .14, freq: 2400, q: .7, swell: .3 });
-    setTimeout(() => say("One hundred and... eighty!"), 250);
   }
-  function playFile(url) { return new Promise(res => { const a = new Audio(url); a.addEventListener("error", () => res(false), { once: true }); a.play().then(() => res(true)).catch(() => res(false)); }); }
-  async function sound180() { if (!soundOn) return; if (!(await playFile("sounds/180.mp3"))) synth180(); }
+  async function callScore(sum) {
+    if (!isSoundActive()) return;
+    const caller = window.ADCaller;
+    if (caller && typeof caller.unlock === "function") await caller.unlock();
+    if (caller && typeof caller.turn === "function") {
+      caller.turn(sum);
+    }
+  }
+  function soundTon(sum) {
+    if (!isSoundActive()) return;
+    if (audio()) {
+      const t = AC.currentTime + .02;
+      tone(659.25, t, .25, "triangle", .16); tone(880, t + .1, .4, "triangle", .16); tone(1318.5, t + .2, .5, "sine", .07);
+      noise(t, 1.2, { peak: .1, freq: 2600, q: .4, swell: .2, type: "highpass" });
+    }
+    if (typeof sum === "number") callScore(sum);
+  }
+  function sound180() {
+    if (!isSoundActive()) return;
+    synth180Fanfare();
+    callScore(180);
+  }
 
   /* ---------- Partikel ---------- */
   const cv = document.createElement("canvas"); cv.id = "fxCanvas"; document.body.appendChild(cv);
@@ -87,7 +107,7 @@
   const LABEL = (s) => s >= 140 ? "Mega-Aufnahme" : "Starke Aufnahme";
 
   function effectTon(sum, round) {
-    soundTon(); if (reduce) return;
+    soundTon(sum); if (reduce) return;
     const card = document.querySelectorAll(".scolia-round-card")[round - 1], box = document.querySelector(".scolia-total-score-container");
     if (card) { restart(card, "fx-pulse"); const [x, y] = center(card); burst(x, y, { count: 30, colors: GOLD, speed: 6.5, gravity: .2, life: 70, round: true }); }
     const t = document.createElement("div"); t.className = "fx-ton"; t.innerHTML = `<b>${sum}</b><span>${LABEL(sum)}</span>`;
@@ -148,18 +168,45 @@
   /* ---------- Oberfläche: Sound-Schalter, Entsperren, Test ---------- */
   const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/>';
   const ON = SPK + '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>', OFF = SPK + '<path d="M17 9l5 6M22 9l-5 6"/></svg>';
-  function paintBtn(b) { b.innerHTML = (soundOn ? ON : OFF) + (soundOn ? "Sound an" : "Sound aus"); b.classList.toggle("off", !soundOn); }
+  function paintBtn(b) {
+    const mode = getCallerMode();
+    const active = soundOn && mode !== "off";
+    const suffix = mode === "local" ? " (Lokal)" : mode === "de" ? " (DE)" : mode === "eng" ? " (EN)" : " (Aus)";
+    b.innerHTML = (active ? ON : OFF) + (active ? "Sound an" : "Sound aus") + suffix;
+    b.classList.toggle("off", !active);
+  }
   document.addEventListener("DOMContentLoaded", () => {
     arena = document.createElement("div"); arena.className = "fx-arena"; arena.id = "fxArena";
     arena.innerHTML = '<div class="fx-beams"><i></i><i></i><i></i><i></i></div><div class="fx-flash"></div><div class="fx-180"><div class="fx-num">180</div><div class="fx-sub">One hundred and eighty</div></div>';
     document.body.appendChild(arena);
     const bar = document.querySelector(".status-control-container");
-    if (bar) { const b = document.createElement("button"); b.id = "soundBtn"; paintBtn(b);
-      b.onclick = () => { soundOn = !soundOn; localStorage.setItem("power_sound", soundOn ? "on" : "off"); paintBtn(b); if (soundOn) soundTon(); }; bar.insertBefore(b, $("configIpBtn")); }
-    const unlock = () => { audio(); if ("speechSynthesis" in window) speechSynthesis.getVoices(); };
+    const soundBtn = document.createElement("button");
+    if (bar) {
+      soundBtn.id = "soundBtn"; paintBtn(soundBtn);
+      soundBtn.onclick = async () => {
+        soundOn = !soundOn;
+        localStorage.setItem("power_sound", soundOn ? "on" : "off");
+        paintBtn(soundBtn);
+        if (isSoundActive()) {
+          if (window.ADCaller && typeof window.ADCaller.unlock === "function") await window.ADCaller.unlock();
+          soundTon();
+        }
+      };
+      bar.insertBefore(soundBtn, $("configIpBtn"));
+    }
+    window.addEventListener("storage", (e) => {
+      if (e.key === "adtrainings_caller_mode" || e.key === "power_sound") {
+        soundOn = localStorage.getItem("power_sound") !== "off";
+        if (soundBtn.id) paintBtn(soundBtn);
+      }
+    });
+    const unlock = () => {
+      audio();
+      if (window.ADCaller && typeof window.ADCaller.unlock === "function") window.ADCaller.unlock();
+    };
     document.addEventListener("pointerdown", unlock, { once: true });
     updateUI();
   });
-  window.demo100 = (s = 112) => effectTon(s, state.currentRound);   // Test in der Konsole: demo100()
-  window.demo180 = () => effect180(state.currentRound);             // Test in der Konsole: demo180()
+  window.demo100 = (s = 112) => effectTon(s, state.currentRound);
+  window.demo180 = () => effect180(state.currentRound);
 })();

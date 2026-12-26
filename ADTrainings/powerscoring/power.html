@@ -31,8 +31,8 @@
             <button id="statsPowerBtn" onclick="window.location.href='power-stats.html'">
                 Statistik
             </button>
-            <button id="a1LinkBtn" onclick="window.location.href='../../index.html'">
-    Startseite
+            <button id="a1LinkBtn" onclick="window.location.href='../index.html'">
+                Startseite
             </button>
         </div>
 
@@ -42,27 +42,23 @@
     </header>
 
     <main class="scolia-main">
-        <!-- 1. Oben: Gesamtscore -->
         <div class="scolia-total-score-container">
-            <div class="scolia-total-score" id="totalScore">0</div>
+            <svg class="scolia-arc-gauge" viewBox="0 0 420 220" aria-hidden="true">
+                <g id="scoliaArcSegments"></g>
+            </svg>
+            <div class="scolia-total-score-overlay">
+                <div class="scolia-total-score-label">Gesamtscore</div>
+                <div class="scolia-total-score" id="totalScore">0</div>
+            </div>
         </div>
 
-        <!-- 2. Die 10 Runden mit Hintergrundbalken (0 bis 180) -->
-        <div class="scolia-rounds-grid" id="scoliaRoundsGrid">
-            <!-- Wird dynamisch von JS befüllt -->
-        </div>
+        <div class="scolia-rounds-grid" id="scoliaRoundsGrid"></div>
+        <div class="scolia-throws-grid" id="lastThrows"></div>
 
-        <!-- 3. Die 3 aktuellen Würfe -->
-        <div class="scolia-throws-grid" id="lastThrows">
-            <!-- Wird dynamisch von JS befüllt -->
-        </div>
-
-        <!-- 4. Durchschnitt -->
         <div class="scolia-avg-container">
             <span>Durchschnitt: </span><span id="averageDisplay" class="cyan">0.0</span>
         </div>
 
-        <!-- 5. Schnellstatistik unten (Heute / Monat / Alle Zeiten) -->
         <div class="scolia-footer-stats">
             <div class="footer-stat-box">
                 <div class="footer-stat-label">Heute</div>
@@ -79,7 +75,6 @@
         </div>
     </main>
 
-    <!-- Korrektur-Modal -->
     <div id="correctionModal" class="modal hidden">
         <div class="modal-content">
             <h3>Wurf korrigieren</h3>
@@ -92,7 +87,6 @@
         </div>
     </div>
 
-    <!-- Abschluss-Modal nach 10 Aufnahmen -->
     <div id="sessionFinishedModal" class="modal hidden">
         <div class="modal-content modal-wide">
             <h2>10 AUFNAHMEN BEENDET!</h2>
@@ -106,6 +100,7 @@
         </div>
     </div>
 
+    <script src="../sounds/caller.js"></script>
     <script src="power.js"></script>
     <script src="power-fx.js"></script>
 </body>
