@@ -182,6 +182,35 @@ function changeBoardIp() {
     }
 }
 
+/* ---------- CALLER LOKAL ---------- */
+function getCallerEngine() {
+    return (
+        window.ADCaller ||
+        window.callerEngine ||
+        Object.values(window).find(
+            (v) => v && typeof v === "object" && v.constructor && v.constructor.name === "CallerEngine"
+        ) ||
+        null
+    );
+}
+
+function callCaller(method, ...args) {
+    const engine = getCallerEngine();
+    if (!engine || typeof engine[method] !== "function") return;
+    try {
+        engine[method](...args);
+    } catch (_) {}
+}
+
+function mountCallerInLiga(containerId = "callerMount") {
+    const engine = getCallerEngine();
+    const mount = document.getElementById(containerId);
+    if (!engine || !mount) return null;
+    if (typeof engine.mountUI === "function") engine.mountUI(mount);
+    if (typeof engine.syncUI === "function") engine.syncUI();
+    return engine;
+}
+
 /* ---------- JSON UPLOAD ---------- */
 function handleManualJsonUpload(event) {
     const file = event.target.files?.[0];
@@ -393,6 +422,8 @@ function startLigaSession() {
     const maxSel = ligaSetup.mode === "team4" ? 4 : 1;
     if (ligaSetup.selectedPlayers.length !== maxSel) return;
 
+    callCaller("unlock");
+
     const humanName = (document.getElementById("ligaHumanNameInput").value || "").trim() || "DU";
     localStorage.setItem(LIGA_PROFILE_KEY, humanName);
 
@@ -584,6 +615,8 @@ function startNextLigaMatch(matchIdx) {
     const m = activeLigaSession.matches[matchIdx];
     if (!m) return;
 
+    callCaller("unlock");
+
     activeLigaSession.currentMatchIdx = matchIdx;
     m.startedAt = Date.now();
     m.durationFormatted = "-";
@@ -636,6 +669,7 @@ function backToLigaHubFromMatch() {
 
 function beginNextLegInMatch(starter) {
     if (!activeLigaSession) return;
+    callCaller("clear");
     undoStack = [];
     state.phase = "playing";
     state.legStarter = starter;
@@ -757,6 +791,7 @@ function confirmManualTurnAdvance() {
         if (scored === 180) m.humanStats.count180 += 1;
 
         recordLegTurn(leg.user, scored, dartsUsed, state.userRemaining, false);
+        callCaller("turn", scored, state.userRemaining);
 
         state.userLastTurnText = String(scored);
         state.chalkUserRows.push({
@@ -903,6 +938,10 @@ function executeLigaBotTurn() {
 
     recordLegTurn(leg.bot, visitPts, 3, state.botRemaining, checkedOut);
 
+    if (checkedOut) callCaller("gameShot");
+    else if (busted) callCaller("bust");
+    else callCaller("turn", visitPts, state.botRemaining);
+
     state.chalkBotRows.push({
         pointsText: busted ? "BUST" : String(visitPts),
         scoreAfter: state.botRemaining,
@@ -976,6 +1015,7 @@ function estimateCoordsForDart(parsed) {
 }
 
 function processLigaUserDart(dart, skipSnapshot = false) {
+    callCaller("unlock");
     if (!skipSnapshot) pushLigaUndo();
 
     const m = activeLigaSession.matches[activeLigaSession.currentMatchIdx];
@@ -1018,6 +1058,7 @@ function processLigaUserDart(dart, skipSnapshot = false) {
         m.humanStats.darts += dartsUsed;
 
         recordLegTurn(leg.user, 0, dartsUsed, state.userRemaining, false);
+        callCaller("bust");
 
         state.userLastTurnText = "BUST";
         state.chalkUserRows.push({
@@ -1051,6 +1092,7 @@ function processLigaUserDart(dart, skipSnapshot = false) {
             leg.user.checkoutAttempts += 1;
         }
         recordLegTurn(leg.user, scored, dartsUsed, 0, true);
+        callCaller("gameShot");
 
         state.userLastTurnText = `${scored} (Check)`;
         state.chalkUserRows.push({
@@ -1072,6 +1114,7 @@ function processLigaUserDart(dart, skipSnapshot = false) {
         if (scored === 180) m.humanStats.count180 += 1;
 
         recordLegTurn(leg.user, scored, 3, state.userRemaining, false);
+        callCaller("turn", scored, state.userRemaining);
 
         state.userLastTurnText = String(scored);
         state.chalkUserRows.push({
@@ -1914,6 +1957,8 @@ window.addEventListener("resize", () => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
+    mountCallerInLiga("callerMount");
+
     const savedName = localStorage.getItem(LIGA_PROFILE_KEY);
     if (savedName) {
         ligaSetup.humanName = savedName;
