@@ -2618,3 +2618,74 @@ function changeBoardIp() {
 }
 
 document.addEventListener("DOMContentLoaded", initSetupUI);
+
+/* ---------- ADCaller Integration (einzelner Wrapper-Block) ---------- */
+(() => {
+    const call = (fn, ...args) => {
+        const api = window.ADCaller;
+        if (api && typeof api[fn] === "function") api[fn](...args);
+    };
+
+    let legEndedThisTurn = false;
+
+    const origStart = startX01Match;
+    startX01Match = function (...args) {
+        legEndedThisTurn = false;
+        call("unlock");
+        return origStart.apply(this, args);
+    };
+
+    const origHumanDart = processActiveHumanDart;
+    processActiveHumanDart = function (dart, skipSnapshot = false) {
+        const whoBefore = state.activePlayer;
+        const startRem = state.turnStartRemaining;
+        const wasBustedBefore = state.turnBusted;
+        const res = origHumanDart.call(this, dart, skipSnapshot);
+
+        if (legEndedThisTurn) return res;
+
+        if (whoBefore === "user" && !wasBustedBefore && state.turnBusted) {
+            call("bust");
+        } else if (whoBefore === "user" && state.waitingForTakeout && state.currentTurnDarts.length === 3) {
+            const scored = Math.max(0, startRem - state.userRemaining);
+            call("turn", scored);
+        }
+        return res;
+    };
+
+    const origManualNext = confirmManualTurnAdvance;
+    confirmManualTurnAdvance = function (...args) {
+        const whoBefore = state.activePlayer;
+        const startRem = state.turnStartRemaining;
+        const dartsCount = state.currentTurnDarts.length;
+        const res = origManualNext.apply(this, args);
+        if (!legEndedThisTurn && whoBefore === "user" && !state.turnBusted && dartsCount > 0 && dartsCount < 3) {
+            call("turn", Math.max(0, startRem - state.userRemaining));
+        }
+        return res;
+    };
+
+    const origLegWon = handleLegWon;
+    handleLegWon = function (winner, byRoundLimit = false) {
+        legEndedThisTurn = true;
+        if (!byRoundLimit) call("gameShot");
+        const res = origLegWon.apply(this, arguments);
+        queueMicrotask(() => { legEndedThisTurn = false; });
+        return res;
+    };
+
+    const origBotTurn = executeBotTurn;
+    executeBotTurn = function (...args) {
+        const prevBotText = state.botLastTurnText;
+        const res = origBotTurn.apply(this, args);
+        if (!legEndedThisTurn && state.botLastTurnText !== prevBotText) {
+            if (state.botLastTurnText === "BUST") {
+                call("bust");
+            } else {
+                const pts = Number.parseInt(String(state.botLastTurnText || ""), 10);
+                if (Number.isFinite(pts)) call("turn", pts);
+            }
+        }
+        return res;
+    };
+})();

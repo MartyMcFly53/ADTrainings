@@ -16,6 +16,7 @@
       <div class="header-actions">
         <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
         <button class="hdr-btn" id="toggleAvgBtn" onclick="toggleHideAvg()">AVG ausblenden</button>
+        <button class="hdr-btn" data-caller-toggle>Caller</button>
         <button class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
         <button class="hdr-btn" onclick="abortMatch()">Abbrechen</button>
         <a href="x01-stats.html" class="hdr-btn">Statistik</a>
@@ -23,6 +24,8 @@
         <a href="../index.html" class="hdr-btn">Startseite</a>
       </div>
     </header>
+
+    <script src="../sounds/caller.js"></script>
 
     <!-- SETUP-BILDSCHIRM -->
     <section id="setupScreen" class="card">
@@ -114,6 +117,10 @@
             <div style="font-size: 11px; color: var(--cream-dim); margin-top: 3px;">Direktvergleich ohne Ziehen</div>
           </div>
         </div>
+      </div>
+
+      <div class="inline-settings" style="margin-top: 14px;">
+        <div data-caller-setup></div>
       </div>
 
       <button class="start-btn" onclick="startX01Match()">Spiel starten</button>
