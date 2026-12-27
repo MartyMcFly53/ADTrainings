@@ -26,11 +26,11 @@ h1 {
 .subtitle { color: var(--muted); font-size: 15px; margin: 8px 0 18px; }
 .status-control-container { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-#boardStatusBadge, #resetBoardBtn, #abortGameBtn, #configIpBtn, #statsPowerBtn, #a1LinkBtn, #soundBtn {
+#boardStatusBadge, #resetBoardBtn, #abortGameBtn, #configIpBtn, #statsPowerBtn, #a1LinkBtn, #soundBtn, [data-edart-toggle] {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px;
   font-size: 14px; font-weight: 600; cursor: pointer; color: var(--text); background: var(--panel2); border: 1px solid var(--line); transition: .2s ease;
 }
-#resetBoardBtn:hover, #abortGameBtn:hover, #configIpBtn:hover, #statsPowerBtn:hover, #a1LinkBtn:hover, #soundBtn:hover { transform: translateY(-2px); border-color: var(--gold); background: #1b2745; }
+#resetBoardBtn:hover, #abortGameBtn:hover, #configIpBtn:hover, #statsPowerBtn:hover, #a1LinkBtn:hover, #soundBtn:hover, [data-edart-toggle]:hover { transform: translateY(-2px); border-color: var(--gold); background: #1b2745; }
 #abortGameBtn:hover, #resetBoardBtn:hover { border-color: var(--red); }
 #soundBtn svg { width: 16px; height: 16px; }
 #soundBtn.off { color: var(--muted); }
@@ -192,3 +192,4 @@ body .kpi-title, body th { letter-spacing: 1.5px; text-transform: none; font-wei
 body .kpi-value { font-family: 'Barlow Condensed', sans-serif; font-size: 44px; line-height: 1.1; }
 body .panel-title { font-weight: 600; letter-spacing: 2px; color: var(--muted); }
 body td { border-bottom-color: var(--line); }
+

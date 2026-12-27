@@ -222,16 +222,37 @@ function processStateEvent(data) {
 }
 
 function parseSegment(throwData) {
-    const name = throwData.segmentName || "";
-    const number = throwData.segmentNumber;
-    const multiplier = throwData.multiplier;
-
-    if (!name || name.startsWith("M") || name === "MISS" || multiplier === 0) {
+    if (!throwData || typeof throwData !== "object") {
         return { display: "MISS", score: 0, isTriple: false };
     }
 
-    if (name.toUpperCase().includes("BULL") || number === 25 || number === 50 || name === "25" || name === "50") {
-        const isDouble = (multiplier === 2 || name.toUpperCase() === "DBULL" || number === 50 || name === "50");
+    const rawName = String(
+        throwData.segmentName ?? throwData.name ?? throwData.segment ?? ""
+    ).trim();
+    const upper = rawName.toUpperCase();
+
+    const number = Number(
+        throwData.segmentNumber ?? throwData.number ?? throwData.bedNumber ?? 0
+    );
+    const rawMult = throwData.multiplier ?? throwData.mult;
+    const multiplier = rawMult !== undefined ? Number(rawMult) : null;
+
+    if (
+        upper === "MISS" ||
+        upper === "M" ||
+        /^M\d*$/.test(upper) ||
+        multiplier === 0 ||
+        (!rawName && !number)
+    ) {
+        return { display: "MISS", score: 0, isTriple: false };
+    }
+
+    if (upper.includes("BULL") || number === 25 || number === 50 || upper === "25" || upper === "50") {
+        const isDouble =
+            multiplier === 2 ||
+            upper === "DBULL" ||
+            upper === "50" ||
+            number === 50;
         return {
             display: isDouble ? "DBULL" : "SBULL",
             score: isDouble ? 50 : 25,
@@ -239,10 +260,24 @@ function parseSegment(throwData) {
         };
     }
 
+    let mult = multiplier;
+    let num = number;
+
+    if (!num || mult === null || Number.isNaN(mult)) {
+        const match = upper.match(/^([SDT])(\d{1,2})$/);
+        if (match) {
+            mult = match[1] === "T" ? 3 : match[1] === "D" ? 2 : 1;
+            num = Number(match[2]);
+        } else {
+            mult = 1;
+        }
+    }
+
+    const display = rawName || `${mult === 3 ? "T" : mult === 2 ? "D" : "S"}${num}`;
     return {
-        display: name,
-        score: number * multiplier,
-        isTriple: multiplier === 3
+        display,
+        score: num * mult,
+        isTriple: mult === 3
     };
 }
 
@@ -647,3 +682,67 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("cancelCorrectionBtn").addEventListener("click", closeCorrectionModal);
     updateUI();
 });
+
+/* ---------- ADEdart + Caller Reihenfolge-Wrapper (Power Scoring) ---------- */
+(() => {
+    if (window.__ADPowerEdartWrapped) return;
+    window.__ADPowerEdartWrapped = true;
+
+    const fxEnabled = () => {
+        const fx = window.ADEdart;
+        return Boolean(fx && (typeof fx.isEnabled === "function" ? fx.isEnabled() : fx.mode === "on"));
+    };
+
+    const playFx = (label) => {
+        const fx = window.ADEdart;
+        if (!fx || !label || !fxEnabled()) return Promise.resolve(false);
+        const fn = typeof fx.playDart === "function" ? fx.playDart.bind(fx) : fx.play.bind(fx);
+        const playPromise = Promise.resolve().then(() => fn(label)).catch(() => false);
+        const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(false), 1800));
+        return Promise.race([playPromise, timeoutPromise]);
+    };
+
+    let queue = Promise.resolve();
+    let lastTurnSig = "";
+    let lastTurnAt = 0;
+
+    const enqueue = (task) => {
+        queue = queue.then(task, task);
+        return queue;
+    };
+
+    const origNew = startNewPowerSession;
+    startNewPowerSession = function (...args) {
+        queue = Promise.resolve();
+        lastTurnSig = "";
+        lastTurnAt = 0;
+        return origNew.apply(this, args);
+    };
+
+    const origRegister = registerThrow;
+    registerThrow = function (hit) {
+        const countBefore = state.throws.length;
+        const res = origRegister.call(this, hit);
+        if (state.throws.length > countBefore && hit && hit.display) {
+            enqueue(() => playFx(hit.display));
+        }
+        return res;
+    };
+
+    const origCallCaller = callCaller;
+    callCaller = function (method, ...args) {
+        if (method === "turn" || method === "gameShot" || method === "bust") {
+            const now = Date.now();
+            const sig = `${method}:${args.join(",")}:${state.currentRound}:${state.throws.length}`;
+            if (sig === lastTurnSig && now - lastTurnAt < 1200) return;
+            lastTurnSig = sig;
+            lastTurnAt = now;
+
+            enqueue(() => {
+                origCallCaller(method, ...args);
+            });
+            return;
+        }
+        return origCallCaller(method, ...args);
+    };
+})();
