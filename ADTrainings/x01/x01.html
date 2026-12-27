@@ -17,6 +17,7 @@
         <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
         <button class="hdr-btn" id="toggleAvgBtn" onclick="toggleHideAvg()">AVG ausblenden</button>
         <button class="hdr-btn" data-caller-toggle>Caller</button>
+        <button class="hdr-btn" data-edart-toggle aria-pressed="true" onclick="window.ADEdart?.toggle()">E-Dart FX</button>
         <button class="hdr-btn" onclick="resetAutodartsBoard()">Board Reset</button>
         <button class="hdr-btn" onclick="abortMatch()">Abbrechen</button>
         <a href="x01-stats.html" class="hdr-btn">Statistik</a>
@@ -26,6 +27,7 @@
     </header>
 
     <script src="../sounds/caller.js"></script>
+    <script src="../sounds/edart.js"></script>
 
     <!-- SETUP-BILDSCHIRM -->
     <section id="setupScreen" class="card">

@@ -2619,36 +2619,66 @@ function changeBoardIp() {
 
 document.addEventListener("DOMContentLoaded", initSetupUI);
 
-/* ---------- ADCaller Integration (einzelner Wrapper-Block) ---------- */
+/* ---------- ADCaller + ADEdart Integration ---------- */
 (() => {
-    const call = (fn, ...args) => {
+    const callCaller = (fn, ...args) => {
         const api = window.ADCaller;
         if (api && typeof api[fn] === "function") api[fn](...args);
     };
 
+    const playFx = (label) => {
+        const fx = window.ADEdart;
+        if (!fx || !label) return Promise.resolve(false);
+        const enabled = typeof fx.isEnabled === "function" ? fx.isEnabled() : fx.mode === "on";
+        if (!enabled) return Promise.resolve(false);
+        if (typeof fx.playDart === "function") return Promise.resolve(fx.playDart(label)).catch(() => false);
+        if (typeof fx.play === "function") return Promise.resolve(fx.play(label)).catch(() => false);
+        return Promise.resolve(false);
+    };
+
+    let queue = Promise.resolve();
     let legEndedThisTurn = false;
+
+    const runAfterFx = (label, fn) => {
+        queue = queue
+            .then(() => playFx(label))
+            .then(() => { if (fn) fn(); })
+            .catch(() => { if (fn) fn(); });
+    };
 
     const origStart = startX01Match;
     startX01Match = function (...args) {
         legEndedThisTurn = false;
-        call("unlock");
+        queue = Promise.resolve();
+        callCaller("unlock");
         return origStart.apply(this, args);
     };
 
     const origHumanDart = processActiveHumanDart;
     processActiveHumanDart = function (dart, skipSnapshot = false) {
         const whoBefore = state.activePlayer;
+        const countBefore = state.currentTurnDarts.length;
         const startRem = state.turnStartRemaining;
         const wasBustedBefore = state.turnBusted;
+        const parsed = parseDartData(dart);
+
         const res = origHumanDart.call(this, dart, skipSnapshot);
 
-        if (legEndedThisTurn) return res;
+        const added = state.currentTurnDarts.length > countBefore || (!wasBustedBefore && state.turnBusted);
+        if (whoBefore !== "user" || !added || skipSnapshot) return res;
 
-        if (whoBefore === "user" && !wasBustedBefore && state.turnBusted) {
-            call("bust");
-        } else if (whoBefore === "user" && state.waitingForTakeout && state.currentTurnDarts.length === 3) {
+        if (legEndedThisTurn) {
+            runAfterFx(parsed.rawName, null);
+            return res;
+        }
+
+        if (!wasBustedBefore && state.turnBusted) {
+            runAfterFx(parsed.rawName, () => callCaller("bust"));
+        } else if (state.waitingForTakeout && state.currentTurnDarts.length === 3) {
             const scored = Math.max(0, startRem - state.userRemaining);
-            call("turn", scored);
+            runAfterFx(parsed.rawName, () => callCaller("turn", scored));
+        } else {
+            runAfterFx(parsed.rawName, null);
         }
         return res;
     };
@@ -2660,7 +2690,7 @@ document.addEventListener("DOMContentLoaded", initSetupUI);
         const dartsCount = state.currentTurnDarts.length;
         const res = origManualNext.apply(this, args);
         if (!legEndedThisTurn && whoBefore === "user" && !state.turnBusted && dartsCount > 0 && dartsCount < 3) {
-            call("turn", Math.max(0, startRem - state.userRemaining));
+            runAfterFx(null, () => callCaller("turn", Math.max(0, startRem - state.userRemaining)));
         }
         return res;
     };
@@ -2668,8 +2698,10 @@ document.addEventListener("DOMContentLoaded", initSetupUI);
     const origLegWon = handleLegWon;
     handleLegWon = function (winner, byRoundLimit = false) {
         legEndedThisTurn = true;
-        if (!byRoundLimit) call("gameShot");
         const res = origLegWon.apply(this, arguments);
+        if (!byRoundLimit) {
+            runAfterFx(null, () => callCaller("gameShot"));
+        }
         queueMicrotask(() => { legEndedThisTurn = false; });
         return res;
     };
@@ -2680,12 +2712,15 @@ document.addEventListener("DOMContentLoaded", initSetupUI);
         const res = origBotTurn.apply(this, args);
         if (!legEndedThisTurn && state.botLastTurnText !== prevBotText) {
             if (state.botLastTurnText === "BUST") {
-                call("bust");
+                runAfterFx(null, () => callCaller("bust"));
             } else {
                 const pts = Number.parseInt(String(state.botLastTurnText || ""), 10);
-                if (Number.isFinite(pts)) call("turn", pts);
+                if (Number.isFinite(pts)) runAfterFx(null, () => callCaller("turn", pts));
             }
         }
         return res;
     };
 })();
+
+
+
