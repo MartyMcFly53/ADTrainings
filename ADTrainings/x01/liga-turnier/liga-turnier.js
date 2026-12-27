@@ -1977,3 +1977,91 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {}
     }
 });
+/* ---------- ADEdart + Caller Reihenfolge-Wrapper (Liga-Turnier) ---------- */
+(() => {
+    if (window.__ADLigaEdartWrapped) return;
+    window.__ADLigaEdartWrapped = true;
+
+    const fxEnabled = () => {
+        const fx = window.ADEdart;
+        return Boolean(fx && (typeof fx.isEnabled === "function" ? fx.isEnabled() : fx.mode === "on"));
+    };
+
+    const playFx = (label) => {
+        const fx = window.ADEdart;
+        if (!fx || !label || !fxEnabled()) return Promise.resolve(false);
+        const fn = typeof fx.playDart === "function" ? fx.playDart.bind(fx) : fx.play.bind(fx);
+        return Promise.resolve(fn(label)).catch(() => false);
+    };
+
+    let queue = Promise.resolve();
+    let legEndedThisTurn = false;
+    let isReplayingCorrection = false;
+
+    const runAfterFx = (label, fn) => {
+        queue = queue
+            .then(() => playFx(label))
+            .then(() => { if (fn) fn(); })
+            .catch(() => { if (fn) fn(); });
+    };
+
+    const origStartSession = startLigaSession;
+    startLigaSession = function (...args) {
+        legEndedThisTurn = false;
+        isReplayingCorrection = false;
+        queue = Promise.resolve();
+        return origStartSession.apply(this, args);
+    };
+
+    const origStartMatch = startNextLigaMatch;
+    startNextLigaMatch = function (...args) {
+        legEndedThisTurn = false;
+        isReplayingCorrection = false;
+        queue = Promise.resolve();
+        return origStartMatch.apply(this, args);
+    };
+
+    const origUserDart = processLigaUserDart;
+    processLigaUserDart = function (dart, skipSnapshot = false) {
+        const countBefore = state.currentTurnDarts.length;
+        const wasBustedBefore = state.turnBusted;
+        const parsed = parseDartData(dart);
+
+        const res = origUserDart.call(this, dart, skipSnapshot);
+
+        const added = state.currentTurnDarts.length > countBefore || (!wasBustedBefore && state.turnBusted);
+        if (added && !skipSnapshot && !isReplayingCorrection) {
+            queue = queue.then(() => playFx(parsed.rawName));
+        }
+        return res;
+    };
+
+    const origApplyCorr = applyLigaDartCorrection;
+    if (typeof origApplyCorr === "function") {
+        applyLigaDartCorrection = function (...args) {
+            isReplayingCorrection = true;
+            try {
+                return origApplyCorr.apply(this, args);
+            } finally {
+                isReplayingCorrection = false;
+            }
+        };
+    }
+
+    const origLegWon = handleLigaLegWon;
+    handleLigaLegWon = function (winner, ...rest) {
+        legEndedThisTurn = true;
+        const res = origLegWon.call(this, winner, ...rest);
+        queueMicrotask(() => { legEndedThisTurn = false; });
+        return res;
+    };
+
+    const origManualNext = confirmManualTurnAdvance;
+    confirmManualTurnAdvance = function (...args) {
+        const res = origManualNext.apply(this, args);
+        if (!legEndedThisTurn) {
+            runAfterFx(null, () => {});
+        }
+        return res;
+    };
+})();
