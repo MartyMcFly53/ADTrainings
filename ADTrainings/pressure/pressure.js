@@ -190,6 +190,8 @@ let state = {
   roundNumber: 1,
   remaining: 170,
   turnStartRemaining: 170,
+  turnStartDarts: 0,
+  turnStartPoints: 0,
   legPoints: 0,
   legDarts: 0,
   currentTurnDarts: [],
@@ -297,6 +299,22 @@ ws.onopen = () => updateBoardBadge("ready", false);
 ws.onerror = () => updateBoardBadge("disconnected", false);
 ws.onclose = () => updateBoardBadge("disconnected", false);
 
+function makeMissRaw() {
+  return { name: "MISS", segmentNumber: 0, multiplier: 0, bed: "outside" };
+}
+
+function fillRemainingTurnWithMisses() {
+  if (state.phase !== "playing" || state.awaitingLegTakeout || state.awaitingEndTakeout) return;
+  if (state.currentTurnDarts.length === 0) return;
+
+  const remainingLegDarts = Math.max(0, config.dartLimit - state.turnStartDarts);
+  const targetTurnDarts = Math.min(3, remainingLegDarts);
+
+  while (state.currentTurnDarts.length < targetTurnDarts && !state.turnBusted) {
+    processDart(makeMissRaw(), true, true);
+  }
+}
+
 ws.onmessage = (msg) => {
   let event;
   try {
@@ -340,6 +358,17 @@ ws.onmessage = (msg) => {
         return;
       }
     }
+
+    // Vorzeitiges Takeout mitten in der Aufnahme -> Rest als MISS auffüllen
+    if (
+      status.startsWith("takeout") &&
+      state.currentTurnDarts.length > 0 &&
+      state.currentTurnDarts.length < 3
+    ) {
+      fillRemainingTurnWithMisses();
+      updateBoardBadge("takeout", true);
+      return;
+    }
   }
 
   if (state.waitingForTakeout || state.awaitingLegTakeout || state.awaitingEndTakeout) {
@@ -368,6 +397,8 @@ ws.onmessage = (msg) => {
 
       closeCorrModal();
       state.turnStartRemaining = state.remaining;
+      state.turnStartDarts = state.legDarts;
+      state.turnStartPoints = state.legPoints;
       state.currentTurnDarts = [];
       state.turnBusted = false;
       setBanner(`Nächste Aufnahme – noch ${Math.max(0, config.dartLimit - state.legDarts)} Darts.`, "");
@@ -416,10 +447,13 @@ function pushUndoSnapshot() {
   const snap = JSON.parse(JSON.stringify({
     remaining: state.remaining,
     turnStartRemaining: state.turnStartRemaining,
+    turnStartDarts: state.turnStartDarts,
+    turnStartPoints: state.turnStartPoints,
     legPoints: state.legPoints,
     legDarts: state.legDarts,
     currentTurnDarts: state.currentTurnDarts,
-    turnBusted: state.turnBusted
+    turnBusted: state.turnBusted,
+    lastBoardThrowsCount: state.lastBoardThrowsCount
   }));
   state.undoStack.push(snap);
   if (state.undoStack.length > 50) state.undoStack.shift();
@@ -432,12 +466,14 @@ function undoLastDart() {
   const prev = state.undoStack.pop();
   state.remaining = prev.remaining;
   state.turnStartRemaining = prev.turnStartRemaining;
+  state.turnStartDarts = prev.turnStartDarts;
+  state.turnStartPoints = prev.turnStartPoints;
   state.legPoints = prev.legPoints;
   state.legDarts = prev.legDarts;
   state.currentTurnDarts = prev.currentTurnDarts;
   state.turnBusted = prev.turnBusted;
+  state.lastBoardThrowsCount = prev.lastBoardThrowsCount ?? Math.max(0, state.lastBoardThrowsCount - 1);
   state.waitingForTakeout = false;
-  state.lastBoardThrowsCount = Math.max(0, state.lastBoardThrowsCount - 1);
 
   updateBoardBadge("ready", false);
   setBanner("Letzter Dart rückgängig gemacht.", "");
@@ -473,6 +509,8 @@ function beginNewLeg() {
   state.phase = "playing";
   state.remaining = config.startScore;
   state.turnStartRemaining = config.startScore;
+  state.turnStartDarts = 0;
+  state.turnStartPoints = 0;
   state.legPoints = 0;
   state.legDarts = 0;
   state.currentTurnDarts = [];
@@ -554,7 +592,7 @@ function evaluateTurnDeduction() {
       isCheckout: false,
       remaining: state.turnStartRemaining,
       turnScore: 0,
-      countedDarts: bustIdx + 1
+      countedDarts: state.currentTurnDarts.length
     };
   }
 
@@ -577,34 +615,41 @@ function evaluateTurnDeduction() {
   };
 }
 
-function processDart(raw, skipSnapshot = false) {
+function processDart(raw, skipSnapshot = false, isAutoFillMiss = false) {
   if (!skipSnapshot) pushUndoSnapshot();
 
   const d = parseDart(raw);
   state.currentTurnDarts.push({ ...d, bust: false });
 
-  if (!state.isReplayingCorrection) {
+  if (!state.isReplayingCorrection && !isAutoFillMiss) {
     fxAudio.dartThenFx(d.name);
   }
 
   if (config.deductionMode === "turn") {
     const evalTurn = evaluateTurnDeduction();
-    const dartsBeforeTurn = state.legDarts - (state.currentTurnDarts.length - 1);
-    const remainingLegDarts = Math.max(0, config.dartLimit - Math.max(0, dartsBeforeTurn));
-    const turnComplete = state.currentTurnDarts.length >= 3 || state.currentTurnDarts.length >= remainingLegDarts || evalTurn.isCheckout;
+    const remainingLegDarts = Math.max(0, config.dartLimit - state.turnStartDarts);
+    const targetTurnDarts = Math.min(3, remainingLegDarts);
+    const turnComplete =
+      state.currentTurnDarts.length >= targetTurnDarts ||
+      evalTurn.isCheckout ||
+      evalTurn.isBust;
 
     if (!turnComplete) {
-      setBanner(`${d.name} erfasst · Abzug nach der Aufnahme (${state.currentTurnDarts.length}/${Math.min(3, remainingLegDarts)} Darts).`, "");
+      setBanner(
+        `${d.name} erfasst · Abzug nach der Aufnahme (${state.currentTurnDarts.length}/${targetTurnDarts} Darts).`,
+        ""
+      );
       renderUI();
       return;
     }
 
-    const counted = Math.min(state.currentTurnDarts.length, remainingLegDarts);
-    state.legDarts = Math.min(config.dartLimit, Math.max(0, dartsBeforeTurn) + (evalTurn.isBust ? state.currentTurnDarts.length : counted));
+    const counted = Math.min(evalTurn.countedDarts, remainingLegDarts);
+    state.legDarts = Math.min(config.dartLimit, state.turnStartDarts + counted);
 
     if (evalTurn.isBust) {
       state.turnBusted = true;
       state.remaining = state.turnStartRemaining;
+      state.legPoints = state.turnStartPoints;
       if (typeof triggerPressureFlash === "function") triggerPressureFlash(false);
       if (!state.isReplayingCorrection) fxAudio.bustAfterFx();
 
@@ -620,7 +665,7 @@ function processDart(raw, skipSnapshot = false) {
     }
 
     state.remaining = evalTurn.remaining;
-    state.legPoints += evalTurn.turnScore;
+    state.legPoints = state.turnStartPoints + evalTurn.turnScore;
 
     if (evalTurn.isCheckout) {
       if (typeof triggerPressureFlash === "function") triggerPressureFlash(true);
@@ -641,22 +686,27 @@ function processDart(raw, skipSnapshot = false) {
     if (!state.isReplayingCorrection) fxAudio.turnAfterFx(evalTurn.turnScore, state.remaining);
     state.waitingForTakeout = true;
     updateBoardBadge("takeout", true);
-    setBanner(`Aufnahme verrechnet (-${evalTurn.turnScore}) · Noch ${config.dartLimit - state.legDarts} Darts – bitte Pfeile ziehen.`, "");
+    setBanner(
+      `Aufnahme verrechnet (-${evalTurn.turnScore}) · Noch ${config.dartLimit - state.legDarts} Darts – bitte Pfeile ziehen.`,
+      ""
+    );
     renderUI();
     return;
   }
 
+  // Sofort-Abzug (Dart für Dart)
   const remBefore = state.remaining;
   const nextRem = remBefore - d.points;
   const isBust = nextRem < 0 || nextRem === 1 || (nextRem === 0 && !d.isDouble);
   const isCheckout = nextRem === 0 && d.isDouble;
 
   state.currentTurnDarts[state.currentTurnDarts.length - 1].bust = isBust;
-  state.legDarts += 1;
+  state.legDarts = Math.min(config.dartLimit, state.legDarts + 1);
 
   if (isBust) {
     state.turnBusted = true;
     state.remaining = state.turnStartRemaining;
+    state.legPoints = state.turnStartPoints;
     if (typeof triggerPressureFlash === "function") triggerPressureFlash(false);
     if (!state.isReplayingCorrection) fxAudio.bustAfterFx();
 
@@ -713,8 +763,8 @@ function applyPressureCorrection(idx, preset) {
   }));
   saved[idx] = { name: preset.name, segmentNumber: preset.num, multiplier: preset.mult };
 
-  state.legDarts -= state.currentTurnDarts.length;
-  state.legPoints -= (state.turnStartRemaining - state.remaining);
+  state.legDarts = state.turnStartDarts;
+  state.legPoints = state.turnStartPoints;
   state.remaining = state.turnStartRemaining;
   state.currentTurnDarts = [];
   state.turnBusted = false;
