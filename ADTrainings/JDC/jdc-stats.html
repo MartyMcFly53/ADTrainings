@@ -6,6 +6,23 @@
   <title>JDC Statistik - Autodarts</title>
   <link rel="stylesheet" href="jdc.css">
   <link rel="stylesheet" href="jdc-fx.css">
+  <style>
+    .stat-card.entry { cursor: pointer; transition: transform .15s ease, border-color .15s ease; }
+    .stat-card.entry:hover { transform: translateY(-2px); border-color: var(--amber); }
+    .detail-backdrop {
+      position: fixed; inset: 0; z-index: 2000;
+      background: rgba(0, 0, 0, .72);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .detail-backdrop.open { display: flex; }
+    .detail-box {
+      width: 100%; max-width: 640px; max-height: 88vh; overflow: auto;
+      background: var(--panel, #14171d); border: 1px solid var(--line, #2a2f3a);
+      border-radius: 16px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.65);
+    }
+    .detail-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .detail-top h2 { margin: 0; font-family: Oswald, sans-serif; letter-spacing: 2px; font-size: 24px; }
+  </style>
 </head>
 <body>
   <div class="stats-wrap">
@@ -29,11 +46,90 @@
     <div id="history"></div>
   </div>
 
+  <div id="detailModal" class="detail-backdrop" onclick="if(event.target===this) closeDetailModal()">
+    <div class="detail-box">
+      <div class="detail-top">
+        <h2 id="detailTitle">SPIEL-DETAILS</h2>
+        <button class="hdr-btn btn-home" onclick="closeDetailModal()">Schließen</button>
+      </div>
+      <div id="detailBody"></div>
+    </div>
+  </div>
+
   <script>
     const SHIRTS = { "Schwarz": "#1b1d22", "Rot": "#ff5a5f", "Blau": "#4aa3ff", "Grün": "#38d27c", "Gelb": "#ffd23f", "Lila": "#b06cff", "Weiß": "#e7e2d6" };
     const ORDER = ["Schwarz", "Rot", "Blau", "Grün", "Gelb", "Lila", "Weiß"];
     const shirtKey = (n) => ORDER.find(k => (n || "").startsWith(k)) || "Weiß";
     const shirtSvg = (c) => `<svg viewBox="0 0 120 110"><path d="M40 6L22 14 4 36l16 12 10-8v64h60V40l10 8 16-12L98 14 80 6Q60 24 40 6Z" fill="${c}" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linejoin="round"/><path d="M40 6Q60 24 80 6" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="3"/></svg>`;
+
+    function renderPartsTable(rows) {
+      const head = rows.map(r => `<th style="text-align:right;padding:5px 8px;">${r.label}</th>`).join("");
+      const row = (label, fn) =>
+        `<tr><td style="padding:5px 8px;color:var(--muted);">${label}</td>` +
+        rows.map(r => `<td style="text-align:right;padding:5px 8px;font-weight:700;">${fn(r)}</td>`).join("") +
+        `</tr>`;
+      return `
+        <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;">
+          <thead><tr style="border-bottom:1px solid var(--line);color:var(--muted);"><th style="text-align:left;padding:5px 8px;">Teil</th>${head}</tr></thead>
+          <tbody>
+            ${row("Teil 1 (S10–15)", r => r.part1)}
+            ${row("Teil 2 (Doubles)", r => r.part2)}
+            ${row("Teil 3 (S15–20)", r => r.part3)}
+            <tr style="border-top:1px solid var(--line);">
+              <td style="padding:6px 8px;font-weight:700;">Gesamt</td>
+              ${rows.map(r => `<td style="text-align:right;padding:6px 8px;font-weight:700;color:var(--green);">${r.totalScore}</td>`).join("")}
+            </tr>
+          </tbody>
+        </table>`;
+    }
+
+    function renderTimeline(visits) {
+      if (!Array.isArray(visits) || !visits.length) return "";
+      const groups = [["TEIL 1", 0, 6], ["TEIL 2", 6, 13], ["TEIL 3", 13, 19]];
+      return `<div class="fx-tl" style="margin-top:12px;"><div class="tl-groups">` +
+        groups.map(([name, a, b]) => {
+          let cells = "";
+          for (let v = a; v < b; v++) {
+            const done = v < visits.length;
+            const sc = done ? visits[v] : 0;
+            const cls = done ? (sc === 0 ? "done zero" : sc >= 100 ? "done big" : "done") : "";
+            cells += `<div class="pip ${cls}" style="width:24px;height:24px;font-size:10px;">${done ? sc : ""}</div>`;
+          }
+          return `<div><div class="tl-name">${name}</div><div class="tl-g">${cells}</div></div>`;
+        }).join("") +
+        `</div></div>`;
+    }
+
+    function openDetailModal(entry, indexLabel) {
+      document.getElementById("detailTitle").textContent = `${indexLabel} · ${entry.date || ""}`;
+      const body = document.getElementById("detailBody");
+      if (entry.mode === "two_players") {
+        body.innerHTML = `
+          <div style="font-size:22px;font-weight:700;margin-bottom:8px;">Sieger: <span style="color:var(--green);">${entry.winner}</span></div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;">
+            <div><b>${entry.p1.name}</b>: ${entry.p1.totalScore} Pkt. (${entry.p1.shirt})</div>
+            <div><b>${entry.p2.name}</b>: ${entry.p2.totalScore} Pkt. (${entry.p2.shirt})</div>
+          </div>
+          ${renderPartsTable([{ label: entry.p1.name, ...entry.p1 }, { label: entry.p2.name, ...entry.p2 }])}
+          ${entry.p1.visits?.length ? `<div style="margin-top:12px;font-size:12px;color:var(--muted);"><b>${entry.p1.name}</b> Verlauf</div>${renderTimeline(entry.p1.visits)}` : ""}
+          ${entry.p2.visits?.length ? `<div style="margin-top:12px;font-size:12px;color:var(--muted);"><b>${entry.p2.name}</b> Verlauf</div>${renderTimeline(entry.p2.visits)}` : ""}
+        `;
+      } else {
+        body.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;">
+            <div style="font-size:26px;font-weight:700;color:var(--green);">${entry.totalScore} Punkte</div>
+            <div style="font-size:14px;font-weight:700;">Shirt: ${entry.shirt}</div>
+          </div>
+          ${renderPartsTable([{ label: "Score", ...entry }])}
+          ${renderTimeline(entry.visits)}
+        `;
+      }
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function closeDetailModal() {
+      document.getElementById("detailModal").classList.remove("open");
+    }
 
     window.onload = () => {
       const container = document.getElementById("history");
@@ -44,28 +140,29 @@
       }
 
       const soloRows = history.filter(e => e.mode !== "two_players");
+      document.getElementById("kGames").textContent = history.length;
       if (soloRows.length) {
         const sortedSolo = [...soloRows].sort((a, b) => b.totalScore - a.totalScore);
-        document.getElementById("kGames").textContent = history.length;
         document.getElementById("kBest").textContent = sortedSolo[0].totalScore;
         document.getElementById("kAvg").textContent = Math.round(soloRows.reduce((s, e) => s + e.totalScore, 0) / soloRows.length);
         const best = ORDER.find(k => soloRows.some(e => shirtKey(e.shirt) === k)) || "Weiß";
         const kShirt = document.getElementById("kShirt");
         kShirt.textContent = best;
         kShirt.style.color = best === "Schwarz" ? "var(--cream)" : SHIRTS[best];
-      } else {
-        document.getElementById("kGames").textContent = history.length;
       }
 
       container.innerHTML = "";
       [...history].reverse().forEach((e, i) => {
+        const idxLabel = `#${i + 1}`;
         const div = document.createElement("div");
         div.className = "stat-card entry";
+        div.onclick = () => openDetailModal(e, idxLabel);
+
         if (e.mode === "two_players") {
           const c1 = SHIRTS[shirtKey(e.p1.shirt)], c2 = SHIRTS[shirtKey(e.p2.shirt)];
           div.innerHTML = `
             <div>
-              <div class="rk">#${i + 1} · 2-PLAYER — ${e.date}</div>
+              <div class="rk">${idxLabel} · 2-PLAYER — ${e.date}</div>
               <div class="big" style="font-size:26px;">Sieger: <span style="color:var(--green)">${e.winner}</span></div>
               <div class="parts-txt">
                 <b>${e.p1.name}</b>: ${e.p1.totalScore} Pkt. (${e.p1.shirt}) •
@@ -80,7 +177,7 @@
           const sk = shirtKey(e.shirt), c = SHIRTS[sk], sum = Math.max(1, e.part1 + e.part2 + e.part3), pc = (v) => (v / sum * 100).toFixed(1) + "%";
           div.innerHTML = `
             <div>
-              <div class="rk">#${i + 1} — ${e.date}</div>
+              <div class="rk">${idxLabel} — ${e.date}</div>
               <div class="big">${e.totalScore} <span style="font-size:16px; color:var(--muted)">Punkte</span></div>
               <div class="parts"><i style="width:${pc(e.part1)}"></i><i style="width:${pc(e.part2)}"></i><i style="width:${pc(e.part3)}"></i></div>
               <div class="parts-txt">Teil 1 (S10–15): <b>${e.part1}</b> • Teil 2 (Doubles): <b>${e.part2}</b> • Teil 3 (S15–20): <b>${e.part3}</b></div>

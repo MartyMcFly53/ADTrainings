@@ -782,58 +782,163 @@ function abortTraining() {
     }
 }
 
+function buildVisitScores(throwsArr) {
+    const out = [];
+    for (let vIdx = 0; vIdx < JDC_VISITS.length; vIdx++) {
+        const start = vIdx * 3;
+        if (throwsArr.length < start + 3) break;
+        out.push(computeVisitScore(throwsArr, vIdx));
+    }
+    return out;
+}
+
+function renderPartsSummaryTable(rows) {
+    const head = rows.map(r => `<th style="text-align:right; padding:4px 8px;">${r.label}</th>`).join("");
+    const line = (title, getter) =>
+        `<tr><td style="padding:4px 8px; color:var(--muted);">${title}</td>` +
+        rows.map(r => `<td style="text-align:right; padding:4px 8px; font-weight:700;">${getter(r)}</td>`).join("") +
+        `</tr>`;
+
+    return `
+      <table style="width:100%; border-collapse:collapse; margin-top:10px; font-size:13px;">
+        <thead>
+          <tr style="border-bottom:1px solid var(--line); color:var(--muted);">
+            <th style="text-align:left; padding:4px 8px;">Bereich</th>
+            ${head}
+          </tr>
+        </thead>
+        <tbody>
+          ${line("Teil 1 (S10–15)", r => r.part1)}
+          ${line("Teil 2 (Doubles)", r => r.part2)}
+          ${line("Teil 3 (S15–20)", r => r.part3)}
+          <tr style="border-top:1px solid var(--line);">
+            <td style="padding:6px 8px; font-weight:700;">Gesamt</td>
+            ${rows.map(r => `<td style="text-align:right; padding:6px 8px; font-weight:700; color:var(--green);">${r.totalScore}</td>`).join("")}
+          </tr>
+        </tbody>
+      </table>
+    `;
+}
+
+function renderMiniTimeline(visits) {
+    if (!Array.isArray(visits) || !visits.length) return "";
+    const groups = [["TEIL 1", 0, 6], ["TEIL 2", 6, 13], ["TEIL 3", 13, 19]];
+    return `<div class="fx-tl" style="margin-top:12px;"><div class="tl-groups">` +
+      groups.map(([name, a, b]) => {
+        let cells = "";
+        for (let v = a; v < b; v++) {
+          const done = v < visits.length;
+          const sc = done ? visits[v] : 0;
+          const cls = done ? (sc === 0 ? "done zero" : sc >= 100 ? "done big" : "done") : "";
+          cells += `<div class="pip ${cls}" style="width:24px;height:24px;font-size:10px;">${done ? sc : ""}</div>`;
+        }
+        return `<div><div class="tl-name">${name}</div><div class="tl-g">${cells}</div></div>`;
+      }).join("") +
+      `</div></div>`;
+}
+
+function buildJdcSummaryHtml(entry) {
+    if (entry.mode === "two_players") {
+        const p1 = entry.p1, p2 = entry.p2;
+        return `
+          <div style="text-align:left;">
+            <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">${entry.date || ""}</div>
+            <div style="font-size:20px; font-weight:700; margin-bottom:8px;">
+              Sieger: <span style="color:var(--green);">${entry.winner}</span>
+            </div>
+            <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:8px; font-size:13px;">
+              <div><b>${p1.name}</b>: ${p1.totalScore} Pkt. (${p1.shirt})</div>
+              <div><b>${p2.name}</b>: ${p2.totalScore} Pkt. (${p2.shirt})</div>
+            </div>
+            ${renderPartsSummaryTable([
+              { label: p1.name, ...p1 },
+              { label: p2.name, ...p2 }
+            ])}
+            ${p1.visits?.length ? `<div style="margin-top:10px; font-size:12px; color:var(--muted);"><b>${p1.name}</b> Verlauf</div>${renderMiniTimeline(p1.visits)}` : ""}
+            ${p2.visits?.length ? `<div style="margin-top:10px; font-size:12px; color:var(--muted);"><b>${p2.name}</b> Verlauf</div>${renderMiniTimeline(p2.visits)}` : ""}
+          </div>
+        `;
+    }
+
+    return `
+      <div style="text-align:left;">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">${entry.date || ""}</div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap;">
+          <div style="font-size:24px; font-weight:700; color:var(--green);">${entry.totalScore} Punkte</div>
+          <div style="font-size:13px; font-weight:700;">Shirt: ${entry.shirt}</div>
+        </div>
+        ${renderPartsSummaryTable([{ label: "Score", ...entry }])}
+        ${renderMiniTimeline(entry.visits)}
+      </div>
+    `;
+}
+
 function finishJDCSession() {
     state.sessionFinished = true;
     state.trainingActive = false;
 
     const history = JSON.parse(localStorage.getItem("jdcHistory") || "[]");
+    const modal = document.getElementById("sessionFinishedModal");
+    const content = modal?.querySelector(".modal-content");
     const resultText = document.getElementById("modalResultText");
+    let entry;
 
     if (isTwoPlayer()) {
         const s1 = calculatePlayerStats(state.p1Throws);
         const s2 = calculatePlayerStats(state.p2Throws);
-        const winner = s1.totalScore === s2.totalScore ? "Unentschieden" : (s1.totalScore > s2.totalScore ? config.p1Name : config.p2Name);
+        const winner = s1.totalScore === s2.totalScore
+            ? "Unentschieden"
+            : (s1.totalScore > s2.totalScore ? config.p1Name : config.p2Name);
 
-        history.push({
+        entry = {
             mode: "two_players",
             date: new Date().toLocaleString("de-DE"),
             winner,
-            p1: { name: config.p1Name, totalScore: s1.totalScore, part1: s1.part1, part2: s1.part2, part3: s1.part3, shirt: s1.shirt.name },
-            p2: { name: config.p2Name, totalScore: s2.totalScore, part1: s2.part1, part2: s2.part2, part3: s2.part3, shirt: s2.shirt.name }
-        });
-        localStorage.setItem("jdcHistory", JSON.stringify(history));
-
-        if (resultText) {
-            resultText.innerHTML = `
-                Sieger: <b style="color:#38d27c; font-size:22px;">${winner}</b><br><br>
-                <b>${config.p1Name}</b>: ${s1.totalScore} Pkt. (${s1.shirt.name})<br>
-                <b>${config.p2Name}</b>: ${s2.totalScore} Pkt. (${s2.shirt.name})
-            `;
-        }
+            p1: {
+                name: config.p1Name,
+                totalScore: s1.totalScore,
+                part1: s1.part1,
+                part2: s1.part2,
+                part3: s1.part3,
+                shirt: s1.shirt.name,
+                visits: buildVisitScores(state.p1Throws)
+            },
+            p2: {
+                name: config.p2Name,
+                totalScore: s2.totalScore,
+                part1: s2.part1,
+                part2: s2.part2,
+                part3: s2.part3,
+                shirt: s2.shirt.name,
+                visits: buildVisitScores(state.p2Throws)
+            }
+        };
+        if (content) content.style.maxWidth = "640px";
     } else {
         const stats = calculatePlayerStats(state.throws);
-        history.push({
+        entry = {
             mode: "solo",
             date: new Date().toLocaleString("de-DE"),
             totalScore: stats.totalScore,
             part1: stats.part1,
             part2: stats.part2,
             part3: stats.part3,
-            shirt: stats.shirt.name
-        });
-        localStorage.setItem("jdcHistory", JSON.stringify(history));
-
-        if (resultText) {
-            resultText.innerHTML = `
-                Gesamtscore: <b style="color:#38d27c; font-size: 22px;">${stats.totalScore} Punkte</b><br>
-                Shirt-Stufe: <b style="color:${stats.shirt.border};">${stats.shirt.name}</b><br><br>
-                Teil 1: ${stats.part1} | Teil 2: ${stats.part2} | Teil 3: ${stats.part3}
-            `;
-        }
+            shirt: stats.shirt.name,
+            visits: buildVisitScores(state.throws)
+        };
+        if (content) content.style.maxWidth = "520px";
     }
 
-    document.getElementById("sessionFinishedModal").classList.remove("hidden");
+    history.push(entry);
+    localStorage.setItem("jdcHistory", JSON.stringify(history));
+
+    if (resultText) {
+        resultText.innerHTML = buildJdcSummaryHtml(entry);
+    }
+
+    modal?.classList.remove("hidden");
 }
+
 
 function resetAutodartsBoard() {
     lastNumThrows = 0;
