@@ -44,20 +44,27 @@
     const b = document.createElement("div"); b.className = "fx-banner"; b.innerHTML = `<b${color ? ` style="color:${color}"` : ""}>${big}</b><span>${sub}</span>`; document.body.appendChild(b); setTimeout(() => b.remove(), 3500);
   }
 
-  /* ---------- Spiellogik-Helfer ---------- */
-  const vIdxNow = () => Math.min(18, Math.floor(state.throws.length / 3));
-  const waiting = () => state.waitingForTakeout && state.throws.length > 0 && state.throws.length % 3 === 0;
+  /* ---------- Spiellogik-Helfer (Solo & 2-Spieler über getActiveThrows) ---------- */
+  const activeThrows = () => (typeof getActiveThrows === "function" ? getActiveThrows() : state.throws);
+  const vIdxNow = () => Math.min(18, Math.floor(activeThrows().length / 3));
+  const waiting = () => state.waitingForTakeout && activeThrows().length > 0 && activeThrows().length % 3 === 0;
   const curVisit = () => waiting() ? vIdxNow() - 1 : vIdxNow();
   function isHit(t, v, i) {
     const d = JDC_VISITS[v]; if (!d) return false;
     if (d.type === "number") return t.number === d.targetNum && t.multiplier > 0;
     const tv = d.targets[i]; return tv === 50 ? (t.isDouble && (t.number === 50 || /DBULL/i.test(t.value))) : (t.isDouble && t.number === tv);
   }
-  const hasShanghai = (v) => { const d = JDC_VISITS[v]; if (!d || d.type !== "number") return false; const th = state.throws.slice(v * 3, v * 3 + 3); if (th.length < 3) return false;
-    const m = new Set(th.filter(t => t.number === d.targetNum).map(t => t.multiplier)); return m.has(1) && m.has(2) && m.has(3); };
-  function visitScore(v) {
-    const d = JDC_VISITS[v], th = state.throws.slice(v * 3, v * 3 + 3); let s = 0;
-    if (d.type === "number") { th.forEach(t => { if (t.number === d.targetNum) s += t.score; }); if (hasShanghai(v)) s += 100; }
+  const hasShanghai = (arr, v) => {
+    const d = JDC_VISITS[v]; if (!d || d.type !== "number") return false;
+    const th = arr.slice(v * 3, v * 3 + 3); if (th.length < 3) return false;
+    const m = new Set(th.filter(t => t.number === d.targetNum).map(t => t.multiplier));
+    return m.has(1) && m.has(2) && m.has(3);
+  };
+  function visitScore(arr, v) {
+    if (typeof computeVisitScore === "function") return computeVisitScore(arr, v);
+    const d = JDC_VISITS[v], th = arr.slice(v * 3, v * 3 + 3); let s = 0;
+    if (!d || !th.length) return 0;
+    if (d.type === "number") { th.forEach(t => { if (t.number === d.targetNum) s += t.score; }); if (hasShanghai(arr, v)) s += 100; }
     else th.forEach((t, i) => { if (isHit(t, v, i)) s += d.targets[i] === 50 ? 100 : 50; });
     return s;
   }
@@ -76,7 +83,7 @@
     tlEl = $("tlMount"); shirtWrap = $("shirtMount"); nextEl = $("nextMount");
     shirtWrap.innerHTML = SHIRT_SVG; svg.querySelectorAll(".hl,.hd").forEach(e => e.classList.remove("on"));
     const bar = document.querySelector(".header-actions");
-    if (bar) { const b = document.createElement("button"); b.id = "soundBtn"; b.className = "hdr-btn"; paintBtn(b); b.onclick = () => { soundOn = !soundOn; localStorage.setItem("jdc_sound", soundOn ? "on" : "off"); paintBtn(b); if (soundOn) sHit(); }; bar.insertBefore(b, bar.querySelector(".btn-ip")); }
+    if (bar && !$("soundBtn")) { const b = document.createElement("button"); b.id = "soundBtn"; b.className = "hdr-btn"; paintBtn(b); b.onclick = () => { soundOn = !soundOn; localStorage.setItem("jdc_sound", soundOn ? "on" : "off"); paintBtn(b); if (soundOn) sHit(); }; bar.insertBefore(b, bar.querySelector(".btn-ip")); }
     document.addEventListener("pointerdown", () => audio(), { once: true });
   });
   const SPK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/>';
@@ -85,32 +92,41 @@
 
   /* ---------- Zeichnen ---------- */
   function setTargets() {
+    const arr = activeThrows();
     svg.querySelectorAll(".hl,.hd").forEach(e => e.classList.remove("on", "cur"));
     svg.querySelectorAll(".num").forEach(e => e.classList.remove("on"));
     if (!state.trainingActive || state.sessionFinished || waiting()) return;
     const v = vIdxNow(), d = JDC_VISITS[v]; if (!d) return;
     if (d.type === "number") { svg.querySelectorAll(`.hl[data-n="${d.targetNum}"]`).forEach(e => e.classList.add("on")); svg.querySelectorAll(`.num[data-n="${d.targetNum}"]`).forEach(e => e.classList.add("on")); }
-    else d.targets.forEach((tv, i) => { const key = tv === 50 ? "BULL" : String(tv); svg.querySelectorAll(`.hd[data-n="${key}"]`).forEach(e => { e.classList.add("on"); if (i === state.throws.length % 3) e.classList.add("cur"); }); });
+    else d.targets.forEach((tv, i) => { const key = tv === 50 ? "BULL" : String(tv); svg.querySelectorAll(`.hd[data-n="${key}"]`).forEach(e => { e.classList.add("on"); if (i === arr.length % 3) e.classList.add("cur"); }); });
   }
   function syncDarts() {
-    const v = curVisit(), turn = state.trainingActive || state.throws.length ? state.throws.slice(v * 3, v * 3 + 3) : [], ids = new Set(turn.map(t => t.id));
+    const arr = activeThrows();
+    const v = curVisit(), turn = state.trainingActive || arr.length ? arr.slice(v * 3, v * 3 + 3) : [], ids = new Set(turn.map(t => t.id));
     for (const [id, el] of darts) if (!ids.has(id)) { el.classList.add("out"); setTimeout(() => el.remove(), 450); darts.delete(id); }
     turn.forEach((t, i) => {
       const hit = isHit(t, v, i); let el = darts.get(t.id);
       if (el && el.dataset.v !== t.value) { el.remove(); darts.delete(t.id); el = null; }
       if (!el) {
-        const p = DartBoard.pos(t.value), fresh = justThrown === t.id;
+        const p = DartBoard.pos(t), fresh = justThrown === t.id;
         layer.insertAdjacentHTML("beforeend", `<g class="dart ${hit ? "hit" : "miss"}${fresh ? " fresh" : ""}" data-v="${t.value}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="dart-in"><line class="shaft" x1="0" y1="0" x2="15" y2="-15"/><path class="fl" d="M12 -12L25 -15L22 -26Z"/><circle class="tip" r="2.6"/></g><circle class="impact" r="5"/></g>`);
         el = layer.lastElementChild; darts.set(t.id, el);
       } else { el.classList.toggle("hit", hit); el.classList.toggle("miss", !hit); }
     });
   }
   function paintTimeline() {
+    const arr = activeThrows();
     const groups = [["TEIL 1", 0, 6], ["TEIL 2", 6, 13], ["TEIL 3", 13, 19]], cur = state.trainingActive && !waiting() ? vIdxNow() : -1;
-    tlEl.innerHTML = `<div class="tl-groups">` + groups.map(([n, a, b]) => { let h = `<div><div class="tl-name">${n}</div><div class="tl-g">`;
-      for (let v = a; v < b; v++) { const done = state.throws.length >= (v + 1) * 3, sc = done ? visitScore(v) : 0, cls = done ? (sc === 0 ? "done zero" : sc >= 100 ? "done big" : "done") : v === cur ? "cur" : "";
-        h += `<div class="pip ${cls}" data-v="${v}">${done ? sc : ""}</div>`; } return h + `</div></div>`; }).join("") + `</div>`;
-    const nowDone = Math.floor(state.throws.length / 3), el = tlEl.querySelector(`.pip[data-v="${nowDone - 1}"]`);
+    tlEl.innerHTML = `<div class="tl-groups">` + groups.map(([n, a, b]) => {
+      let h = `<div><div class="tl-name">${n}</div><div class="tl-g">`;
+      for (let v = a; v < b; v++) {
+        const done = arr.length >= (v + 1) * 3, sc = done ? visitScore(arr, v) : 0;
+        const cls = done ? (sc === 0 ? "done zero" : sc >= 100 ? "done big" : "done") : v === cur ? "cur" : "";
+        h += `<div class="pip ${cls}" data-v="${v}">${done ? sc : ""}</div>`;
+      }
+      return h + `</div></div>`;
+    }).join("") + `</div>`;
+    const nowDone = Math.floor(arr.length / 3), el = tlEl.querySelector(`.pip[data-v="${nowDone - 1}"]`);
     if (el && el.classList.contains("done") && prevDone < nowDone && !reduce) el.classList.add("new");
     prevDone = nowDone;
   }
@@ -134,17 +150,29 @@
     setTargets(); syncDarts(); paintTimeline(); paintShirt(calculateScoreAndStats().totalScore); justThrown = null;
   };
 
-  /* ---------- Würfe ---------- */
+  /* ---------- Würfe (Solo & 2-Spieler) ---------- */
   const origReg = window.registerThrow;
   window.registerThrow = function (hit) {
-    const before = state.throws.length, sb = calculateScoreAndStats().totalScore, v = Math.min(18, Math.floor(before / 3)), shBefore = hasShanghai(v);
-    origReg(hit); if (!svg || state.throws.length === before) return;
-    const t = state.throws[state.throws.length - 1], vi = Math.min(18, Math.floor((state.throws.length - 1) / 3)), i = (state.throws.length - 1) % 3, ok = isHit(t, vi, i);
+    const arrBefore = activeThrows();
+    const before = arrBefore.length, sb = calculateScoreAndStats().totalScore;
+    const v = Math.min(18, Math.floor(before / 3)), shBefore = hasShanghai(arrBefore, v);
+    origReg(hit);
+    const arrAfter = activeThrows();
+    if (!svg || arrAfter.length === before) return;
+    const t = arrAfter[arrAfter.length - 1], vi = Math.min(18, Math.floor((arrAfter.length - 1) / 3)), i = (arrAfter.length - 1) % 3, ok = isHit(t, vi, i);
     justThrown = t.id; syncDarts(); justThrown = null;
     const gain = calculateScoreAndStats().totalScore - sb, el = darts.get(t.id), [x, y] = el ? center(el) : center(wrap);
-    ok ? sHit() : sMiss(); if (!reduce) { restart(wrap, ok ? "fx-hit" : "fx-miss"); burst(x, y, ok ? { count: 16, colors: COL.good, speed: 4.5, gravity: .16, life: 45, round: true } : { count: 8, colors: COL.bad, speed: 3, life: 35, round: true });
-      const g2 = gain - (!shBefore && hasShanghai(vi) ? 100 : 0), p = document.createElement("div"); p.className = "fx-pts" + (g2 > 0 ? "" : " zero"); p.textContent = g2 > 0 ? "+" + g2 : "0"; wrap.appendChild(p); setTimeout(() => p.remove(), 1300); }
-    if (!shBefore && hasShanghai(vi)) { sBonus(); banner("SHANGHAI", "+100 Bonuspunkte", "#ffb531"); if (!reduce) { const w = innerWidth, h = innerHeight; for (const [bx, a] of [[w * .1, -1.1], [w * .9, -Math.PI + 1.1]]) burst(bx, h * .95, { count: 80, colors: COL.party, speed: 19, gravity: .35, life: 140, angle: a, spread: .7 }); } }
+    ok ? sHit() : sMiss();
+    if (!reduce) {
+      restart(wrap, ok ? "fx-hit" : "fx-miss");
+      burst(x, y, ok ? { count: 16, colors: COL.good, speed: 4.5, gravity: .16, life: 45, round: true } : { count: 8, colors: COL.bad, speed: 3, life: 35, round: true });
+      const g2 = gain - (!shBefore && hasShanghai(arrAfter, vi) ? 100 : 0), p = document.createElement("div");
+      p.className = "fx-pts" + (g2 > 0 ? "" : " zero"); p.textContent = g2 > 0 ? "+" + g2 : "0"; wrap.appendChild(p); setTimeout(() => p.remove(), 1300);
+    }
+    if (!shBefore && hasShanghai(arrAfter, vi)) {
+      sBonus(); banner("SHANGHAI", "+100 Bonuspunkte", "#ffb531");
+      if (!reduce) { const w = innerWidth, h = innerHeight; for (const [bx, a] of [[w * .1, -1.1], [w * .9, -Math.PI + 1.1]]) burst(bx, h * .95, { count: 80, colors: COL.party, speed: 19, gravity: .35, life: 140, angle: a, spread: .7 }); }
+    }
   };
 
   const origFinish = window.finishJDCSession;

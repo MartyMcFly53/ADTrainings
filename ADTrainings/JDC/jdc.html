@@ -6,30 +6,70 @@
   <title>JDC Challenge - Autodarts</title>
   <link rel="stylesheet" href="jdc.css">
   <link rel="stylesheet" href="jdc-fx.css">
+  <style>
+    .jdc-setup-box { max-width: 760px; margin: 0 auto 26px; background: linear-gradient(180deg, #181b21, #121419); border: 1px solid var(--line); border-radius: 16px; padding: 22px; text-align: center; }
+    .jdc-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .choice-tile { padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; transition: .2s; }
+    .choice-tile.selected { border-color: var(--amber); box-shadow: 0 0 0 1px rgba(255,181,49,.45); background: rgba(255,181,49,.1); }
+    .jdc-names-grid { display: none; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .jdc-names-grid input { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line); background: #0f1115; color: var(--cream); font-size: 15px; }
+    .jdc-vs-bar { display: none; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; margin-bottom: 18px; }
+    .jdc-vs-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+    .jdc-vs-card.active-p { border-color: var(--amber); box-shadow: 0 0 0 1px rgba(255,181,49,.35); }
+    .jdc-vs-diff { font-family: Oswald, sans-serif; font-size: 18px; color: var(--amber); letter-spacing: 2px; padding: 0 8px; }
+    .hdr-btn.is-off { opacity: 0.62; border-style: dashed; }
+    .hdr-btn.is-on { border-color: var(--green); }
+  </style>
 </head>
-
 <body>
   <div class="app">
-
     <header class="module-header">
       <h1>JDC CHALLENGE</h1>
       <p class="subtitle">Shanghai 10–15 • Doubles 1–20 + Bull • Shanghai 15–20</p>
-
       <div class="header-actions">
         <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
-        <button class="hdr-btn btn-reset" onclick="resetAutodartsBoard()">Board Reset</button>
-        <button class="hdr-btn btn-abort" onclick="abortTraining()">Training abbrechen</button>
-        <button class="hdr-btn btn-ip" onclick="changeBoardIp()">IP</button>
-        <button class="hdr-btn btn-stats" onclick="openStats()">JDC Statistik</button>
+        <button type="button" class="hdr-btn btn-reset" onclick="resetAutodartsBoard()">Board Reset</button>
+        <button type="button" class="hdr-btn btn-abort" onclick="abortTraining()">Training abbrechen</button>
+        <button type="button" class="hdr-btn" data-edart-toggle onclick="toggleEdartFx()">E-Dart FX: AN</button>
+        <button type="button" class="hdr-btn" id="callerToggleBtn" onclick="toggleCaller()">Caller: AN</button>
+        <button type="button" class="hdr-btn btn-ip" onclick="changeBoardIp()">IP</button>
+        <button type="button" class="hdr-btn btn-stats" onclick="openStats()">JDC Statistik</button>
         <a href="../index.html" class="hdr-btn btn-home">Startseite</a>
       </div>
     </header>
 
-    <div style="text-align:center"><button class="start-btn" id="startBtn" onclick="startGame()">JDC CHALLENGE STARTEN</button></div>
+    <div class="jdc-setup-box" id="jdcSetupBox">
+      <div class="panel-title" style="justify-content:center;">Spielmodus wählen</div>
+      <div class="jdc-mode-grid" id="jdcModeSelector">
+        <div class="choice-tile selected" onclick="selectJdcMode('solo', this)">
+          <b style="display:block; font-family:Oswald,sans-serif; font-size:20px;">SOLO</b>
+          <span style="font-size:12px; color:var(--muted);">Alleine durch alle 19 Aufnahmen</span>
+        </div>
+        <div class="choice-tile" onclick="selectJdcMode('two_players', this)">
+          <b style="display:block; font-family:Oswald,sans-serif; font-size:20px; color:var(--green);">2 SPIELER (LOKAL)</b>
+          <span style="font-size:12px; color:var(--muted);">Abwechselnd am Board • Direktes Duell</span>
+        </div>
+      </div>
+      <div class="jdc-names-grid" id="jdcTwoPlayerNames">
+        <input type="text" id="jdcP1Name" value="Spieler 1" placeholder="Name Spieler 1" />
+        <input type="text" id="jdcP2Name" value="Spieler 2" placeholder="Name Spieler 2" />
+      </div>
+      <button type="button" class="start-btn" style="margin-bottom:0;" id="startBtn" onclick="startGame()">JDC CHALLENGE STARTEN</button>
+    </div>
 
-    <!-- Oberes Grid: Score | Aktuelles Ziel mit Live-Board | Shirt-Stufe -->
+    <div class="jdc-vs-bar" id="jdcVsBar">
+      <div class="jdc-vs-card active-p" id="vsP1Card">
+        <span id="vsP1Name" style="font-weight:700;">Spieler 1</span>
+        <b id="vsP1Score" style="font-family:Oswald,sans-serif; font-size:32px; color:var(--amber);">0</b>
+      </div>
+      <div class="jdc-vs-diff" id="vsDiffText">AUSGLEICH</div>
+      <div class="jdc-vs-card" id="vsP2Card">
+        <span id="vsP2Name" style="font-weight:700;">Spieler 2</span>
+        <b id="vsP2Score" style="font-family:Oswald,sans-serif; font-size:32px; color:var(--amber);">0</b>
+      </div>
+    </div>
+
     <div class="top-grid" id="mainGameGrid" style="display: none;">
-
       <div class="panel stat-card column-card">
         <div class="panel-title">Gesamtscore</div>
         <div class="stat-value highlight-score" id="score">0</div>
@@ -55,52 +95,49 @@
         <div class="stat-label" id="shirtInfo" style="margin-top: 8px; letter-spacing: .5px; text-transform: none;">Einsteiger (0–149 Pkt.)</div>
         <div class="fx-nextbox" id="nextMount"></div>
       </div>
-
     </div>
 
-    <!-- Die 3 Wurf-Karten (interaktiv und korrigierbar) -->
     <div class="throws-grid" id="lastThrows">
       <div class="stat-card"><div class="stat-label">Pfeil 1</div><div class="stat-value">-</div></div>
       <div class="stat-card"><div class="stat-label">Pfeil 2</div><div class="stat-value">-</div></div>
       <div class="stat-card"><div class="stat-label">Pfeil 3</div><div class="stat-value">-</div></div>
     </div>
 
-    <!-- Kurzanleitung -->
     <div class="panel rules">
       <div class="panel-title">Spielablauf und Regeln (3 Teile)</div>
       <div class="rules-grid">
-        <div class="rule"><b>Teil 1: Shanghai (Zahlen 10–15)</b>6 Aufnahmen (10, 11, 12, 13, 14, 15). Single zählt 1x, Double 2x, Triple 3x der Zahl.<br><i>Shanghai-Bonus:</i> Single, Double und Triple derselben Zahl in einer Aufnahme geben +100 Bonuspunkte.</div>
-        <div class="rule"><b>Teil 2: Doubles (1–20 + Bull)</b>7 Aufnahmen in 3er-Gruppen (D1–3, D4–6, D7–9, D10–12, D13–15, D16–18, D19–20 + Bull). Jedes getroffene Doppelfeld gibt 50 Punkte, das Bullseye in der letzten Aufnahme 100 Punkte.</div>
-        <div class="rule"><b>Teil 3: Shanghai (Zahlen 15–20)</b>6 Aufnahmen (15, 16, 17, 18, 19, 20). Gleiches Prinzip wie Teil 1, auch hier ist der Shanghai-Bonus (+100 Punkte) möglich.</div>
+        <div class="rule"><b>Teil 1: Shanghai (Zahlen 10–15)</b>6 Aufnahmen (10, 11, 12, 13, 14, 15). Shanghai-Bonus: +100 Punkte.</div>
+        <div class="rule"><b>Teil 2: Doubles (1–20 + Bull)</b>7 Aufnahmen in 3er-Gruppen (D1–3 bis D19–20 + Bull). Double = 50, Bull = 100 Punkte.</div>
+        <div class="rule"><b>Teil 3: Shanghai (Zahlen 15–20)</b>6 Aufnahmen (15–20). Shanghai-Bonus: +100 Punkte.</div>
       </div>
     </div>
-
   </div>
 
-  <!-- Korrektur-Modal -->
   <div id="correctionModal" class="modal hidden">
     <div class="modal-content">
       <h3>Wurf korrigieren</h3>
       <p>Wähle das tatsächliche Segment:</p>
       <select id="correctionSelect"></select>
       <div class="modal-actions">
-        <button id="saveCorrectionBtn" class="btn-save">Speichern</button>
-        <button id="cancelCorrectionBtn" class="btn-cancel">Abbrechen</button>
+        <button type="button" id="saveCorrectionBtn" class="btn-save">Speichern</button>
+        <button type="button" id="cancelCorrectionBtn" class="btn-cancel">Abbrechen</button>
       </div>
     </div>
   </div>
 
   <div id="flashMessage" class="flash-message"></div>
 
-  <!-- Session beendet -->
   <div id="sessionFinishedModal" class="modal hidden">
     <div class="modal-content" style="width: 400px;">
       <h3>JDC Challenge beendet</h3>
       <p id="modalResultText"></p>
-      <button class="btn-save" style="width: 100%;" onclick="location.reload()">Neue Challenge starten</button>
+      <button type="button" class="btn-save" style="width: 100%;" onclick="location.reload()">Neue Challenge starten</button>
     </div>
   </div>
 
+  <!-- Gleiche relative Tiefe wie in den übrigen Modulen; edart.js direkt nach caller.js und vor Modul-JS -->
+  <script src="../sounds/caller.js"></script>
+  <script src="../sounds/edart.js"></script>
   <script src="jdc.js"></script>
   <script src="jdc-board.js"></script>
   <script src="jdc-fx.js"></script>
