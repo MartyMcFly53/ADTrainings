@@ -42,6 +42,12 @@
         <button type="button" class="seg-btn" data-rounds="0">Endlos</button>
       </div>
 
+      <div class="section-title">Punkteabzug</div>
+      <div class="option-grid four-col" id="deductionSelector" style="max-width: 540px; grid-template-columns: repeat(2, 1fr);">
+        <button type="button" class="seg-btn selected" data-deduction="instant">Sofort (Dart)</button>
+        <button type="button" class="seg-btn" data-deduction="turn">Nach Aufnahme</button>
+      </div>
+
       <div class="section-title">Dart-Limit (Sudden Death) &amp; benötigter AVG</div>
       <div class="option-grid limit-grid" id="limitSelector">
         <button type="button" class="seg-btn limit-btn" data-limit="9">
@@ -191,6 +197,7 @@
     let chosenStart = 170;
     let chosenRounds = 10;
     let chosenLimit = 12;
+    let chosenDeduction = "instant";
     let corrIndex = null;
 
     function updateLimitAvgLabels() {
@@ -214,11 +221,12 @@
 
     bindSelector("startSelector", (b) => { chosenStart = Number(b.dataset.start); });
     bindSelector("roundsSelector", (b) => { chosenRounds = Number(b.dataset.rounds); });
+    bindSelector("deductionSelector", (b) => { chosenDeduction = b.dataset.deduction === "turn" ? "turn" : "instant"; });
     bindSelector("limitSelector", (b) => { chosenLimit = Number(b.dataset.limit); });
     updateLimitAvgLabels();
 
     function startPressureFromUI() {
-      startPressureSession(chosenStart, chosenRounds, chosenLimit);
+      startPressureSession(chosenStart, chosenRounds, chosenLimit, chosenDeduction);
     }
 
     function openCorrection(idx) {
