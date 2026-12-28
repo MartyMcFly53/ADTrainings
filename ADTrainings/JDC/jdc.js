@@ -202,6 +202,55 @@ function saveNames(p1, p2) {
     localStorage.setItem(STORAGE_KEYS.p2, p2);
 }
 
+function finalizeEarlyTakeout() {
+    const arr = getActiveThrows();
+    const missing = (3 - (arr.length % 3)) % 3;
+    const whoBefore = state.activePlayer;
+    const visitIdx = Math.min(18, Math.floor(Math.max(0, arr.length - 1) / 3));
+
+    for (let k = 0; k < missing && arr.length < 57; k++) {
+        arr.push({
+            id: crypto.randomUUID(),
+            value: "MISS",
+            number: 0,
+            multiplier: 0,
+            score: 0,
+            isDouble: false,
+            coordsX: 1.1,
+            coordsY: 0
+        });
+    }
+
+    earlyTakeoutPending = false;
+    lastNumThrows = 0;
+
+    if (isTwoPlayer()) {
+        if (state.p1Throws.length >= 57 && state.p2Throws.length >= 57) {
+            state.waitingForTakeout = true;
+            updateUI();
+            AudioBridge.callCaller("gameShot");
+            return;
+        }
+        const p1Visits = Math.floor(state.p1Throws.length / 3);
+        const p2Visits = Math.floor(state.p2Throws.length / 3);
+        state.activePlayer = p1Visits > p2Visits ? 1 : 0;
+    } else if (arr.length >= 57) {
+        state.waitingForTakeout = true;
+        updateUI();
+        AudioBridge.callCaller("gameShot");
+        return;
+    }
+
+    updateUI();
+    const turnScore = computeVisitScore(arr, visitIdx);
+    AudioBridge.callCaller("turn", turnScore, getPlayerName(whoBefore));
+    showFlash(
+        isTwoPlayer()
+            ? `Aufnahme beendet – jetzt ${getPlayerName(state.activePlayer)}`
+            : "Aufnahme beendet – nächste Runde"
+    );
+}
+
 /* ---------- WebSocket ---------- */
 function connectWebSocket() {
     if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
@@ -252,72 +301,44 @@ function connectWebSocket() {
             return;
         }
 
-        updateBoardStatusUI(status, false);
+        if (!state.trainingActive || state.sessionFinished) {
+            updateBoardStatusUI(status, false);
+            return;
+        }
 
-        if (!state.trainingActive || state.sessionFinished) return;
+        // 1. Zuerst IMMER alle neuen Würfe aus dem aktuellen State-Event verarbeiten
+        // (auch wenn Autodarts beim 3. Wurf bereits status="takeout" mitsendet)
+        if (throws.length < lastNumThrows) lastNumThrows = 0;
+        if (throws.length > lastNumThrows) {
+            processStateEvent(data);
+        }
 
         const arr = getActiveThrows();
         const midVisitRem = arr.length % 3;
 
+        // 2. Falls nach dem Verarbeiten bereits waitingForTakeout aktiv ist (z. B. 3. Wurf),
+        // auf das Ziehen warten und nicht als vorzeitiges Takeout behandeln
+        if (state.waitingForTakeout) {
+            earlyTakeoutPending = false;
+            updateBoardStatusUI(status, true);
+            return;
+        }
+
+        // 3. Vorzeitiges Ziehen nach 1 oder 2 Pfeilen erkennen
         if (status.startsWith("takeout") && arr.length > 0 && midVisitRem !== 0) {
             earlyTakeoutPending = true;
             updateBoardStatusUI(status, true);
             return;
         }
 
+        // 4. Nach dem Ziehen (Board wieder leer und kein takeout mehr) Aufnahme abschließen
         if (earlyTakeoutPending && throws.length === 0 && !status.startsWith("takeout")) {
-            earlyTakeoutPending = false;
-            lastNumThrows = 0;
-
-            const missing = (3 - (arr.length % 3)) % 3;
-            const whoBefore = state.activePlayer;
-            const visitIdx = Math.min(18, Math.floor(Math.max(0, arr.length - 1) / 3));
-
-            for (let k = 0; k < missing && arr.length < 57; k++) {
-                arr.push({
-                    id: crypto.randomUUID(),
-                    value: "MISS",
-                    number: 0,
-                    multiplier: 0,
-                    score: 0,
-                    isDouble: false,
-                    coordsX: 1.1,
-                    coordsY: 0
-                });
-            }
-
-            if (isTwoPlayer()) {
-                if (state.p1Throws.length >= 57 && state.p2Throws.length >= 57) {
-                    state.waitingForTakeout = true;
-                    updateUI();
-                    AudioBridge.callCaller("gameShot");
-                    return;
-                }
-                const p1Visits = Math.floor(state.p1Throws.length / 3);
-                const p2Visits = Math.floor(state.p2Throws.length / 3);
-                state.activePlayer = p1Visits > p2Visits ? 1 : 0;
-            } else if (arr.length >= 57) {
-                state.waitingForTakeout = true;
-                updateUI();
-                AudioBridge.callCaller("gameShot");
-                return;
-            }
-
-            updateUI();
-            const turnScore = computeVisitScore(arr, visitIdx);
-            AudioBridge.callCaller("turn", turnScore, getPlayerName(whoBefore));
-            showFlash(
-                isTwoPlayer()
-                    ? `Aufnahme beendet – jetzt ${getPlayerName(state.activePlayer)}`
-                    : "Aufnahme beendet – nächste Runde"
-            );
+            updateBoardStatusUI(status, false);
+            finalizeEarlyTakeout();
             return;
         }
 
-        if (throws.length < lastNumThrows) lastNumThrows = 0;
-        if (throws.length > lastNumThrows) {
-            processStateEvent(data);
-        }
+        updateBoardStatusUI(status, earlyTakeoutPending);
     };
 }
 
