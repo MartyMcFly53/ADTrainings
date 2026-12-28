@@ -93,19 +93,45 @@
       opacity: 0.9;
     }
     .trend-cell.fail { background: var(--accent-red); }
-    .rank-item {
+    .combo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+    .combo-card {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 14px;
       background: var(--panel);
       border: 1px solid var(--border);
-      border-left: 4px solid var(--accent-green-bright);
+      border-left: 4px solid var(--accent-gold);
       border-radius: 10px;
-      padding: 14px 18px;
-      margin-bottom: 10px;
+      padding: 16px 18px;
     }
-    .rank-item.fail-item { border-left-color: var(--accent-red); }
+    .combo-card.good { border-left-color: var(--accent-green-bright); }
+    .combo-card.bad { border-left-color: var(--accent-red); }
+    .hf-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .hf-chip {
+      background: var(--panel-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .hf-chip small {
+      font-size: 11px;
+      color: var(--cream-muted);
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -159,14 +185,23 @@
           <div style="overflow-x:auto;" id="matrixWrap"></div>
         </div>
         <div class="board-card" style="padding: 18px;">
-          <div class="section-title" style="text-align:left;">Reset-Restpunkte &amp; Trend (letzte 40)</div>
+          <div class="section-title" style="text-align:left;">Nicht geschaffte Legs: Restpunkte &amp; Trend (letzte 40)</div>
+          <div style="font-size:12px; color:var(--cream-muted); margin-bottom:10px;">Balken: nur Reset-Legs · Streifen: Grün = Clear, Rot = Reset</div>
           <div id="resetBuckets"></div>
           <div class="trend-strip" id="trendStrip"></div>
         </div>
       </div>
     </div>
 
-    <div id="pressureLeaderboard"></div>
+    <div class="board-card" style="margin-bottom: 20px; padding: 18px;">
+      <div class="section-title" style="text-align:left;">Highfinishes (Top 10)</div>
+      <div class="hf-list" id="highFinishes"></div>
+    </div>
+
+    <div class="board-card" style="padding: 18px;">
+      <div class="section-title" style="text-align:left;">Gespielte Kombinationen (Clear-Quote)</div>
+      <div class="combo-grid" id="comboTiles"></div>
+    </div>
   </div>
 
   <script>
@@ -204,9 +239,23 @@
       return best;
     }
 
+    function getCheckoutValue(row) {
+      if (!row?.cleared) return null;
+      if (typeof row.checkout === "number" && Number.isFinite(row.checkout)) return row.checkout;
+      const start = Number(row.startScore);
+      return Number.isFinite(start) ? start : null;
+    }
+
+    function getRowTime(row) {
+      if (typeof row?.timestamp === "number" && Number.isFinite(row.timestamp)) return row.timestamp;
+      const parsed = Date.parse(row?.date || "");
+      return Number.isFinite(parsed) ? parsed : 0;
+    }
+
     function renderStats() {
       const allRows = loadRawRows();
-      const box = document.getElementById("pressureLeaderboard");
+      const comboBox = document.getElementById("comboTiles");
+      const hfBox = document.getElementById("highFinishes");
       const kpiGrid = document.getElementById("kpiGrid");
 
       if (!allRows.length) {
@@ -215,7 +264,8 @@
         document.getElementById("resetBuckets").innerHTML = "";
         document.getElementById("trendStrip").innerHTML = "";
         document.getElementById("filterCountLabel").textContent = "0 Einträge";
-        box.innerHTML = "<div class='board-card' style='color: var(--cream-muted);'>Noch keine Pressure Legs gespeichert.</div>";
+        comboBox.innerHTML = "<div style='color: var(--cream-muted);'>Noch keine Pressure Legs gespeichert.</div>";
+        hfBox.innerHTML = "<div class='hf-chip' style='color: var(--cream-muted);'>–</div>";
         return;
       }
 
@@ -248,7 +298,6 @@
         </div>
       `).join("");
 
-      // Matrix Startwert x Limit (aus allen Daten für Gesamtbild)
       const starts = [121, 170, 301, 501];
       const limits = [9, 12, 15, 18, 21, 24, 25];
       let mHtml = `<table class="matrix-table"><thead><tr><th>Start</th>${limits.map(l => `<th>${l}D</th>`).join("")}</tr></thead><tbody>`;
@@ -270,7 +319,6 @@
       mHtml += `</tbody></table>`;
       document.getElementById("matrixWrap").innerHTML = mHtml;
 
-      // Reset-Buckets
       const buckets = [
         { label: "≤ 40 (Doppel)", fn: (rem) => rem <= 40 },
         { label: "41 – 100", fn: (rem) => rem > 40 && rem <= 100 },
@@ -290,27 +338,68 @@
         `;
       }).join("");
 
-      // Trend-Streifen
       document.getElementById("trendStrip").innerHTML = rows.slice(-40).map((r) =>
         `<div class="trend-cell ${r.cleared ? "" : "fail"}" title="${r.startScore}/${r.dartLimit}D · ${r.cleared ? r.dartsUsed + " Darts" : r.remaining + " Rest"}"></div>`
       ).join("");
 
-      // Historie (neueste zuerst)
-      const reversed = [...rows].reverse();
-      box.innerHTML = reversed.map((item, idx) => `
-        <div class="rank-item ${item.cleared ? "" : "fail-item"}">
-          <div>
-            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">#${idx + 1} · ${item.date || ""}</div>
-            <div style="font-size: 18px; font-weight: 700;">${item.startScore} · Limit ${item.dartLimit} Darts${item.round ? ` · Runde ${item.round}` : ""}</div>
-          </div>
-          <div style="text-align: right;">
-            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">${item.cleared ? "Gecheckt" : "Reset"}</div>
-            <div style="font-size: 20px; font-weight: 700; color: ${item.cleared ? "#5fd38d" : "#ff7b7c"};">
-              ${item.cleared ? `${item.dartsUsed} Darts` : `${item.remaining} Rest`}
+      // Highfinishes (Top 10 mit Darts & Datum)
+      const finishes = clears
+        .map((r) => ({ val: getCheckoutValue(r), darts: r.dartsUsed, date: r.date || "–", ts: getRowTime(r) }))
+        .filter((x) => x.val !== null)
+        .sort((a, b) => b.val - a.val || (a.darts || 999) - (b.darts || 999) || b.ts - a.ts)
+        .slice(0, 10);
+
+      hfBox.innerHTML = finishes.length
+        ? finishes.map((f, i) => `
+            <div class="hf-chip">
+              <div>#${i + 1} · <span style="color:var(--accent-green-bright);">${f.val}</span> <span style="color:var(--cream-muted); font-weight:400;">(${f.darts || "?"} Darts)</span></div>
+              <small>${f.date}</small>
             </div>
-          </div>
-        </div>
-      `).join("");
+          `).join("")
+        : "<div class='hf-chip' style='color: var(--cream-muted);'>Noch keine Finishes erfasst</div>";
+
+      // Kacheln je gespielter Kombination mit Datum & Clear-Quote hinten
+      const comboMap = new Map();
+      rows.forEach((r) => {
+        const key = `${r.startScore}_${r.dartLimit}`;
+        const ts = getRowTime(r);
+        if (!comboMap.has(key)) {
+          comboMap.set(key, {
+            startScore: r.startScore,
+            dartLimit: r.dartLimit,
+            total: 0,
+            clears: 0,
+            lastDate: r.date || "–",
+            lastTs: ts
+          });
+        }
+        const g = comboMap.get(key);
+        g.total += 1;
+        if (r.cleared) g.clears += 1;
+        if (ts >= g.lastTs) {
+          g.lastTs = ts;
+          g.lastDate = r.date || g.lastDate;
+        }
+      });
+
+      const combos = [...comboMap.values()].sort((a, b) => (b.clears / b.total) - (a.clears / a.total) || b.total - a.total);
+      comboBox.innerHTML = combos.length
+        ? combos.map((g) => {
+            const pct = Math.round((g.clears / g.total) * 100);
+            const cls = pct >= 60 ? "good" : pct < 30 ? "bad" : "";
+            const col = pct >= 60 ? "var(--accent-green-bright)" : pct >= 30 ? "var(--accent-gold)" : "#ff8c8c";
+            return `
+              <div class="combo-card ${cls}">
+                <div>
+                  <div style="font-size:18px; font-weight:700;">${g.startScore} · ${g.dartLimit} Darts</div>
+                  <div style="font-size:12px; color:var(--cream-muted);">${g.clears} / ${g.total} gecheckt</div>
+                  <div style="font-size:11px; color:var(--cream-muted); margin-top:2px;">${g.lastDate}</div>
+                </div>
+                <div style="font-size:24px; font-weight:700; color:${col};">${pct}%</div>
+              </div>
+            `;
+          }).join("")
+        : "<div style='color: var(--cream-muted);'>Keine Kombinationen für den gewählten Filter.</div>";
     }
 
     function exportPressureJson() {
@@ -335,3 +424,4 @@
   </script>
 </body>
 </html>
+

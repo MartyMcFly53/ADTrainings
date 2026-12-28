@@ -487,6 +487,7 @@ function finishLeg(cleared) {
     dartsUsed: state.legDarts,
     remaining: state.remaining,
     cleared,
+    checkout: cleared ? config.startScore : null,
     streak
   };
 
