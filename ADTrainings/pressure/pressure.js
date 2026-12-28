@@ -303,16 +303,112 @@ function makeMissRaw() {
   return { name: "MISS", segmentNumber: 0, multiplier: 0, bed: "outside" };
 }
 
+function getTargetTurnDarts() {
+  const remainingLegDarts = Math.max(0, config.dartLimit - state.turnStartDarts);
+  return Math.min(3, remainingLegDarts);
+}
+
 function fillRemainingTurnWithMisses() {
   if (state.phase !== "playing" || state.awaitingLegTakeout || state.awaitingEndTakeout) return;
   if (state.currentTurnDarts.length === 0) return;
 
-  const remainingLegDarts = Math.max(0, config.dartLimit - state.turnStartDarts);
-  const targetTurnDarts = Math.min(3, remainingLegDarts);
-
-  while (state.currentTurnDarts.length < targetTurnDarts && !state.turnBusted) {
+  const targetTurnDarts = getTargetTurnDarts();
+  while (state.currentTurnDarts.length < targetTurnDarts) {
     processDart(makeMissRaw(), true, true);
   }
+}
+
+function finalizeTurnOnTakeout() {
+  if (state.phase !== "playing" || state.awaitingLegTakeout || state.awaitingEndTakeout) return;
+
+  const targetTurnDarts = getTargetTurnDarts();
+  const actualThrowsInTurn = Math.min(targetTurnDarts, state.currentTurnDarts.length);
+
+  if (state.turnBusted) {
+    // Bei Bust zählen für das Dart-Limit alle Darts der Aufnahme (inkl. Auto-Fill bis 3 bzw. Limit)
+    state.legDarts = Math.min(config.dartLimit, state.turnStartDarts + Math.max(actualThrowsInTurn, targetTurnDarts));
+    state.remaining = state.turnStartRemaining;
+    state.legPoints = state.turnStartPoints;
+
+    if (state.legDarts >= config.dartLimit) {
+      finishLeg(false);
+    } else {
+      state.waitingForTakeout = true;
+      updateBoardBadge("takeout", true);
+    }
+    renderUI();
+    return;
+  }
+
+  if (config.deductionMode === "turn") {
+    const evalTurn = evaluateTurnDeduction();
+    state.legDarts = Math.min(config.dartLimit, state.turnStartDarts + Math.min(evalTurn.countedDarts, targetTurnDarts));
+
+    if (evalTurn.isBust) {
+      state.turnBusted = true;
+      state.remaining = state.turnStartRemaining;
+      state.legPoints = state.turnStartPoints;
+      if (typeof triggerPressureFlash === "function") triggerPressureFlash(false);
+      fxAudio.bustAfterFx();
+
+      if (state.legDarts >= config.dartLimit) {
+        finishLeg(false);
+      } else {
+        state.waitingForTakeout = true;
+        updateBoardBadge("takeout", true);
+        setBanner("BUST nach Aufnahme! Rest bleibt stehen – bitte Pfeile ziehen.", "fail");
+      }
+      renderUI();
+      return;
+    }
+
+    state.remaining = evalTurn.remaining;
+    state.legPoints = state.turnStartPoints + evalTurn.turnScore;
+
+    if (evalTurn.isCheckout) {
+      if (typeof triggerPressureFlash === "function") triggerPressureFlash(true);
+      fxAudio.gameShotAfterFx();
+      finishLeg(true);
+      renderUI();
+      return;
+    }
+
+    if (state.legDarts >= config.dartLimit) {
+      if (typeof triggerPressureFlash === "function") triggerPressureFlash(false);
+      fxAudio.turnAfterFx(evalTurn.turnScore, state.remaining);
+      finishLeg(false);
+      renderUI();
+      return;
+    }
+
+    fxAudio.turnAfterFx(evalTurn.turnScore, state.remaining);
+    state.waitingForTakeout = true;
+    updateBoardBadge("takeout", true);
+    setBanner(
+      `Aufnahme verrechnet (-${evalTurn.turnScore}) · Noch ${config.dartLimit - state.legDarts} Darts – bitte Pfeile ziehen.`,
+      ""
+    );
+    renderUI();
+    return;
+  }
+
+  // Im Sofort-Modus wurde der geworfene Dart schon auf legDarts addiert;
+  // beim vorzeitigen Takeout auf das volle Aufnahme-Limit (max. 3) auffüllen.
+  const paddedDarts = Math.min(config.dartLimit, state.turnStartDarts + targetTurnDarts);
+  if (state.legDarts < paddedDarts) {
+    state.legDarts = paddedDarts;
+  }
+
+  if (state.legDarts >= config.dartLimit) {
+    if (typeof triggerPressureFlash === "function") triggerPressureFlash(false);
+    const turnScore = state.turnStartRemaining - state.remaining;
+    fxAudio.turnAfterFx(turnScore, state.remaining);
+    finishLeg(false);
+  } else {
+    state.waitingForTakeout = true;
+    updateBoardBadge("takeout", true);
+  }
+  renderUI();
 }
 
 ws.onmessage = (msg) => {
@@ -338,10 +434,9 @@ ws.onmessage = (msg) => {
     !state.waitingForTakeout &&
     !state.awaitingLegTakeout &&
     !state.awaitingEndTakeout &&
-    !state.turnBusted &&
     state.currentTurnDarts.length < 3
   ) {
-    if (throws.length > state.lastBoardThrowsCount) {
+    if (!state.turnBusted && throws.length > state.lastBoardThrowsCount) {
       while (
         state.lastBoardThrowsCount < throws.length &&
         state.currentTurnDarts.length < 3 &&
@@ -359,14 +454,20 @@ ws.onmessage = (msg) => {
       }
     }
 
-    // Vorzeitiges Takeout mitten in der Aufnahme -> Rest als MISS auffüllen
+    // Vorzeitiges Takeout (auch nach Bust!) -> Rest als MISS auffüllen & Aufnahme sauber abschließen
     if (
       status.startsWith("takeout") &&
       state.currentTurnDarts.length > 0 &&
-      state.currentTurnDarts.length < 3
+      state.currentTurnDarts.length < getTargetTurnDarts()
     ) {
       fillRemainingTurnWithMisses();
-      updateBoardBadge("takeout", true);
+      finalizeTurnOnTakeout();
+      return;
+    }
+
+    // Bust mitten in der Aufnahme: falls Board bereits in Takeout ist, sofort abschließen
+    if (state.turnBusted && status.startsWith("takeout")) {
+      finalizeTurnOnTakeout();
       return;
     }
   }
@@ -627,8 +728,7 @@ function processDart(raw, skipSnapshot = false, isAutoFillMiss = false) {
 
   if (config.deductionMode === "turn") {
     const evalTurn = evaluateTurnDeduction();
-    const remainingLegDarts = Math.max(0, config.dartLimit - state.turnStartDarts);
-    const targetTurnDarts = Math.min(3, remainingLegDarts);
+    const targetTurnDarts = getTargetTurnDarts();
     const turnComplete =
       state.currentTurnDarts.length >= targetTurnDarts ||
       evalTurn.isCheckout ||
@@ -643,9 +743,6 @@ function processDart(raw, skipSnapshot = false, isAutoFillMiss = false) {
       return;
     }
 
-    const counted = Math.min(evalTurn.countedDarts, remainingLegDarts);
-    state.legDarts = Math.min(config.dartLimit, state.turnStartDarts + counted);
-
     if (evalTurn.isBust) {
       state.turnBusted = true;
       state.remaining = state.turnStartRemaining;
@@ -653,6 +750,16 @@ function processDart(raw, skipSnapshot = false, isAutoFillMiss = false) {
       if (typeof triggerPressureFlash === "function") triggerPressureFlash(false);
       if (!state.isReplayingCorrection) fxAudio.bustAfterFx();
 
+      // Bei Bust im 2. Dart auf Takeout warten (damit Auto-Fill/Ziehen die Aufnahme sauber abschließt)
+      if (state.currentTurnDarts.length < targetTurnDarts) {
+        state.waitingForTakeout = true;
+        updateBoardBadge("takeout", true);
+        setBanner("BUST! Bitte Pfeile ziehen – restliche Darts der Aufnahme werden gewertet.", "fail");
+        renderUI();
+        return;
+      }
+
+      state.legDarts = Math.min(config.dartLimit, state.turnStartDarts + evalTurn.countedDarts);
       if (state.legDarts >= config.dartLimit) {
         finishLeg(false);
       } else {
@@ -664,6 +771,8 @@ function processDart(raw, skipSnapshot = false, isAutoFillMiss = false) {
       return;
     }
 
+    const counted = Math.min(evalTurn.countedDarts, targetTurnDarts);
+    state.legDarts = Math.min(config.dartLimit, state.turnStartDarts + counted);
     state.remaining = evalTurn.remaining;
     state.legPoints = state.turnStartPoints + evalTurn.turnScore;
 
@@ -709,6 +818,15 @@ function processDart(raw, skipSnapshot = false, isAutoFillMiss = false) {
     state.legPoints = state.turnStartPoints;
     if (typeof triggerPressureFlash === "function") triggerPressureFlash(false);
     if (!state.isReplayingCorrection) fxAudio.bustAfterFx();
+
+    const targetTurnDarts = getTargetTurnDarts();
+    if (state.currentTurnDarts.length < targetTurnDarts) {
+      state.waitingForTakeout = true;
+      updateBoardBadge("takeout", true);
+      setBanner("BUST! Bitte Pfeile ziehen – restliche Darts der Aufnahme werden gewertet.", "fail");
+      renderUI();
+      return;
+    }
 
     if (state.legDarts >= config.dartLimit) {
       finishLeg(false);
