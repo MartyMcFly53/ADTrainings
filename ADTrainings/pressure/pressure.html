@@ -15,6 +15,8 @@
       <div class="header-actions">
         <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
         <button type="button" class="hdr-btn active-toggle" id="btnToggleHint" onclick="toggleCheckoutHint()">Weg: AN</button>
+        <button class="hdr-btn" data-caller-toggle>Caller</button>
+        <button type="button" class="hdr-btn active-toggle" data-edart-toggle id="btnToggleEdart" onclick="toggleEdartFx()">E-Dart FX: AN</button>
         <button type="button" class="hdr-btn" onclick="resetBoard()">Board Reset</button>
         <button type="button" class="hdr-btn" onclick="location.reload()">Neustart</button>
         <a href="pressure-stats.html" class="hdr-btn">Statistik</a>
@@ -40,15 +42,36 @@
         <button type="button" class="seg-btn" data-rounds="0">Endlos</button>
       </div>
 
-      <div class="section-title">Dart-Limit (Sudden Death)</div>
+      <div class="section-title">Dart-Limit (Sudden Death) &amp; benötigter AVG</div>
       <div class="option-grid limit-grid" id="limitSelector">
-        <button type="button" class="seg-btn" data-limit="9">9</button>
-        <button type="button" class="seg-btn selected" data-limit="12">12</button>
-        <button type="button" class="seg-btn" data-limit="15">15</button>
-        <button type="button" class="seg-btn" data-limit="18">18</button>
-        <button type="button" class="seg-btn" data-limit="21">21</button>
-        <button type="button" class="seg-btn" data-limit="24">24</button>
-        <button type="button" class="seg-btn" data-limit="25">25</button>
+        <button type="button" class="seg-btn limit-btn" data-limit="9">
+          <span class="limit-darts">9 Darts</span>
+          <span class="limit-avg" data-avg-for="9">-</span>
+        </button>
+        <button type="button" class="seg-btn limit-btn selected" data-limit="12">
+          <span class="limit-darts">12 Darts</span>
+          <span class="limit-avg" data-avg-for="12">-</span>
+        </button>
+        <button type="button" class="seg-btn limit-btn" data-limit="15">
+          <span class="limit-darts">15 Darts</span>
+          <span class="limit-avg" data-avg-for="15">-</span>
+        </button>
+        <button type="button" class="seg-btn limit-btn" data-limit="18">
+          <span class="limit-darts">18 Darts</span>
+          <span class="limit-avg" data-avg-for="18">-</span>
+        </button>
+        <button type="button" class="seg-btn limit-btn" data-limit="21">
+          <span class="limit-darts">21 Darts</span>
+          <span class="limit-avg" data-avg-for="21">-</span>
+        </button>
+        <button type="button" class="seg-btn limit-btn" data-limit="24">
+          <span class="limit-darts">24 Darts</span>
+          <span class="limit-avg" data-avg-for="24">-</span>
+        </button>
+        <button type="button" class="seg-btn limit-btn" data-limit="25">
+          <span class="limit-darts">25 Darts</span>
+          <span class="limit-avg" data-avg-for="25">-</span>
+        </button>
       </div>
 
       <button type="button" class="start-btn" onclick="startPressureFromUI()">Session starten</button>
@@ -84,21 +107,21 @@
             </div>
           </div>
 
-          <div class="section-title" style="text-align:left; margin-top:6px;">
+          <div class="section-title" style="text-align:left; margin-top:8px;">
             Aktuelle Aufnahme (zum Korrigieren anklicken)
           </div>
           <div class="throws-row">
             <div class="throw-slot" id="throwBox0" onclick="openCorrection(0)">
               <div class="stat-label">Pfeil 1</div>
-              <div id="throw0" style="font-size: 20px; font-weight: 700;">-</div>
+              <div id="throw0" class="throw-val">-</div>
             </div>
             <div class="throw-slot" id="throwBox1" onclick="openCorrection(1)">
               <div class="stat-label">Pfeil 2</div>
-              <div id="throw1" style="font-size: 20px; font-weight: 700;">-</div>
+              <div id="throw1" class="throw-val">-</div>
             </div>
             <div class="throw-slot" id="throwBox2" onclick="openCorrection(2)">
               <div class="stat-label">Pfeil 3</div>
-              <div id="throw2" style="font-size: 20px; font-weight: 700;">-</div>
+              <div id="throw2" class="throw-val">-</div>
             </div>
           </div>
 
@@ -110,7 +133,7 @@
           <div class="status-banner" id="gameStatusInfo">Bereit für den ersten Wurf.</div>
         </div>
 
-        <aside class="board-card">
+        <aside class="board-card side-panel">
           <div class="section-title" style="text-align:left;">Session-Bilanz</div>
           <div class="hud-row two-col">
             <div class="stat-box">
@@ -131,7 +154,7 @@
             </div>
           </div>
 
-          <div class="section-title" style="text-align:left; margin-top:16px;">Rundenverlauf</div>
+          <div class="section-title" style="text-align:left; margin-top:18px;">Rundenverlauf</div>
           <div class="history-dots" id="historyDots"></div>
         </aside>
       </div>
@@ -151,15 +174,18 @@
   <div class="modal-bg" id="sessionEndModal">
     <div class="modal-card">
       <div class="section-title" style="color: #5fd38d;">SESSION BEENDET</div>
-      <h2 style="font-family: 'Cinzel', serif; font-size: 24px; margin-bottom: 10px;" id="sessionSummaryTitle"></h2>
-      <p style="color: var(--cream-muted); font-size: 14px;" id="sessionSummaryText"></p>
-      <div style="margin-top: 20px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
-        <button type="button" class="start-btn" style="font-size: 13px; padding: 12px 22px;" onclick="location.reload()">Neue Session</button>
+      <h2 style="font-family: 'Cinzel', serif; font-size: 28px; margin-bottom: 12px;" id="sessionSummaryTitle"></h2>
+      <p style="color: var(--cream-muted); font-size: 16px;" id="sessionSummaryText"></p>
+      <div style="margin-top: 22px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+        <button type="button" class="start-btn" style="font-size: 15px; padding: 14px 26px;" onclick="location.reload()">Neue Session</button>
         <a href="pressure-stats.html" class="hdr-btn">Statistik</a>
       </div>
     </div>
   </div>
 
+  <!-- Caller vor E-Dart FX, beide vor pressure.js -->
+  <script src="../sounds/caller.js"></script>
+  <script src="../sounds/edart.js"></script>
   <script src="pressure.js"></script>
   <script>
     let chosenStart = 170;
@@ -167,12 +193,21 @@
     let chosenLimit = 12;
     let corrIndex = null;
 
+    function updateLimitAvgLabels() {
+      document.querySelectorAll("#limitSelector .limit-avg").forEach((el) => {
+        const lim = Number(el.dataset.avgFor) || 12;
+        const reqAvg = ((chosenStart / lim) * 3).toFixed(1);
+        el.textContent = `${reqAvg} AVG`;
+      });
+    }
+
     function bindSelector(selectorId, onPick) {
       document.querySelectorAll(`#${selectorId} .seg-btn`).forEach((btn) => {
         btn.onclick = () => {
           onPick(btn);
           document.querySelectorAll(`#${selectorId} .seg-btn`).forEach((b) => b.classList.remove("selected"));
           btn.classList.add("selected");
+          updateLimitAvgLabels();
         };
       });
     }
@@ -180,6 +215,7 @@
     bindSelector("startSelector", (b) => { chosenStart = Number(b.dataset.start); });
     bindSelector("roundsSelector", (b) => { chosenRounds = Number(b.dataset.rounds); });
     bindSelector("limitSelector", (b) => { chosenLimit = Number(b.dataset.limit); });
+    updateLimitAvgLabels();
 
     function startPressureFromUI() {
       startPressureSession(chosenStart, chosenRounds, chosenLimit);

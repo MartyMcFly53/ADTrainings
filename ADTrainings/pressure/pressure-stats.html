@@ -5,40 +5,303 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Pressure Leg – Statistik</title>
   <link rel="stylesheet" href="pressure.css" />
+  <style>
+    .stats-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .filter-select {
+      background: var(--panel-elev);
+      color: var(--cream);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .two-col-stats {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 980px) {
+      .two-col-stats { grid-template-columns: 1fr; }
+    }
+    .matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .matrix-table th, .matrix-table td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .matrix-table th {
+      background: var(--panel-elev);
+      color: var(--cream-muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+    .bucket-row {
+      display: grid;
+      grid-template-columns: 115px 1fr 56px;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+    .bucket-track {
+      height: 14px;
+      background: var(--panel-elev);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .bucket-fill {
+      height: 100%;
+      background: var(--accent-red);
+    }
+    .trend-strip {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .trend-cell {
+      width: 16px;
+      height: 26px;
+      border-radius: 4px;
+      background: var(--accent-green-bright);
+      opacity: 0.9;
+    }
+    .trend-cell.fail { background: var(--accent-red); }
+    .rank-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent-green-bright);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 10px;
+    }
+    .rank-item.fail-item { border-left-color: var(--accent-red); }
+  </style>
 </head>
 <body>
   <div class="app">
     <header class="module-header">
       <h1>PRESSURE STATISTIK</h1>
-      <p class="subtitle">Checkouts &amp; Sudden-Death-Resets</p>
+      <p class="subtitle">Checkouts, Druckpunkte &amp; Sudden-Death-Resets</p>
 
       <div class="header-actions">
         <a href="pressure.html" class="hdr-btn">Zurück zum Spiel</a>
+        <button type="button" class="hdr-btn" onclick="exportPressureJson()">JSON Export</button>
         <button type="button" class="hdr-btn" onclick="clearPressureStats()">Liste leeren</button>
         <a href="../index.html" class="hdr-btn">Startseite</a>
       </div>
     </header>
 
+    <div class="board-card" style="margin-bottom: 20px;">
+      <div class="stats-toolbar">
+        <div class="filter-group">
+          <select id="filterStart" class="filter-select" onchange="renderStats()">
+            <option value="all">Alle Startwerte</option>
+            <option value="121">121</option>
+            <option value="170">170</option>
+            <option value="301">301</option>
+            <option value="501">501</option>
+          </select>
+          <select id="filterLimit" class="filter-select" onchange="renderStats()">
+            <option value="all">Alle Limits</option>
+            <option value="9">9 Darts</option>
+            <option value="12">12 Darts</option>
+            <option value="15">15 Darts</option>
+            <option value="18">18 Darts</option>
+            <option value="21">21 Darts</option>
+            <option value="24">24 Darts</option>
+            <option value="25">25 Darts</option>
+          </select>
+          <select id="filterOutcome" class="filter-select" onchange="renderStats()">
+            <option value="all">Alle Legs</option>
+            <option value="cleared">Nur Gecheckt</option>
+            <option value="reset">Nur Reset</option>
+          </select>
+        </div>
+        <div id="filterCountLabel" style="font-size: 14px; color: var(--cream-muted); font-weight: 700;"></div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="two-col-stats">
+        <div class="board-card" style="padding: 18px;">
+          <div class="section-title" style="text-align:left;">Clear-Quote Matrix (Startwert × Limit)</div>
+          <div style="overflow-x:auto;" id="matrixWrap"></div>
+        </div>
+        <div class="board-card" style="padding: 18px;">
+          <div class="section-title" style="text-align:left;">Reset-Restpunkte &amp; Trend (letzte 40)</div>
+          <div id="resetBuckets"></div>
+          <div class="trend-strip" id="trendStrip"></div>
+        </div>
+      </div>
+    </div>
+
     <div id="pressureLeaderboard"></div>
   </div>
 
   <script>
-    window.onload = () => {
-      const box = document.getElementById("pressureLeaderboard");
-      const rows = JSON.parse(localStorage.getItem("adtrainingsPressureHistory") || "[]").reverse();
+    const STORAGE_KEY = "adtrainingsPressureHistory";
 
-      if (!rows.length) {
+    function loadRawRows() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function getFilteredRows(allRows) {
+      const fStart = document.getElementById("filterStart").value;
+      const fLimit = document.getElementById("filterLimit").value;
+      const fOut = document.getElementById("filterOutcome").value;
+
+      return allRows.filter((r) => {
+        if (fStart !== "all" && Number(r.startScore) !== Number(fStart)) return false;
+        if (fLimit !== "all" && Number(r.dartLimit) !== Number(fLimit)) return false;
+        if (fOut === "cleared" && !r.cleared) return false;
+        if (fOut === "reset" && r.cleared) return false;
+        return true;
+      });
+    }
+
+    function calcBestStreak(rowsChrono) {
+      let cur = 0, best = 0;
+      rowsChrono.forEach((r) => {
+        if (r.cleared) { cur += 1; if (cur > best) best = cur; }
+        else { cur = 0; }
+      });
+      return best;
+    }
+
+    function renderStats() {
+      const allRows = loadRawRows();
+      const box = document.getElementById("pressureLeaderboard");
+      const kpiGrid = document.getElementById("kpiGrid");
+
+      if (!allRows.length) {
+        kpiGrid.innerHTML = "";
+        document.getElementById("matrixWrap").innerHTML = "";
+        document.getElementById("resetBuckets").innerHTML = "";
+        document.getElementById("trendStrip").innerHTML = "";
+        document.getElementById("filterCountLabel").textContent = "0 Einträge";
         box.innerHTML = "<div class='board-card' style='color: var(--cream-muted);'>Noch keine Pressure Legs gespeichert.</div>";
         return;
       }
 
-      rows.forEach((item, idx) => {
-        const div = document.createElement("div");
-        div.className = "rank-item" + (item.cleared ? "" : " fail-item");
-        div.innerHTML = `
+      const rows = getFilteredRows(allRows);
+      document.getElementById("filterCountLabel").textContent = `${rows.length} / ${allRows.length} Legs`;
+
+      const clears = rows.filter((r) => r.cleared);
+      const resets = rows.filter((r) => !r.cleared);
+      const rate = rows.length ? ((clears.length / rows.length) * 100).toFixed(1) + "%" : "0.0%";
+      const bestDarts = clears.length ? Math.min(...clears.map((c) => Number(c.dartsUsed) || 999)) : "-";
+      const avgClearDarts = clears.length
+        ? (clears.reduce((s, c) => s + (Number(c.dartsUsed) || 0), 0) / clears.length).toFixed(1)
+        : "-";
+      const avgResetRem = resets.length
+        ? Math.round(resets.reduce((s, r) => s + (Number(r.remaining) || 0), 0) / resets.length)
+        : "-";
+      const bestStreak = calcBestStreak(rows);
+
+      kpiGrid.innerHTML = [
+        ["Clear-Quote", rate, "var(--accent-green-bright)"],
+        ["Clears / Legs", `${clears.length} / ${rows.length}`, "var(--cream)"],
+        ["Bester Lauf", bestStreak, "var(--accent-gold)"],
+        ["Bestes Leg", bestDarts === "-" ? "-" : `${bestDarts} Darts`, "var(--cream)"],
+        ["Ø Darts (Clear)", avgClearDarts, "var(--accent-gold)"],
+        ["Ø Rest (Reset)", avgResetRem, "#ff8c8c"]
+      ].map(([label, val, color]) => `
+        <div class="stat-box">
+          <div class="stat-label">${label}</div>
+          <div class="stat-num" style="font-size:28px;color:${color};">${val}</div>
+        </div>
+      `).join("");
+
+      // Matrix Startwert x Limit (aus allen Daten für Gesamtbild)
+      const starts = [121, 170, 301, 501];
+      const limits = [9, 12, 15, 18, 21, 24, 25];
+      let mHtml = `<table class="matrix-table"><thead><tr><th>Start</th>${limits.map(l => `<th>${l}D</th>`).join("")}</tr></thead><tbody>`;
+      starts.forEach((s) => {
+        mHtml += `<tr><td><strong>${s}</strong></td>`;
+        limits.forEach((l) => {
+          const cell = allRows.filter((r) => Number(r.startScore) === s && Number(r.dartLimit) === l);
+          if (!cell.length) {
+            mHtml += `<td style="color:var(--cream-muted);">–</td>`;
+          } else {
+            const cOk = cell.filter((r) => r.cleared).length;
+            const pct = Math.round((cOk / cell.length) * 100);
+            const col = pct >= 60 ? "var(--accent-green-bright)" : pct >= 30 ? "var(--accent-gold)" : "#ff8c8c";
+            mHtml += `<td style="color:${col};font-weight:700;">${pct}% <span style="font-size:11px;color:var(--cream-muted);">(${cOk}/${cell.length})</span></td>`;
+          }
+        });
+        mHtml += `</tr>`;
+      });
+      mHtml += `</tbody></table>`;
+      document.getElementById("matrixWrap").innerHTML = mHtml;
+
+      // Reset-Buckets
+      const buckets = [
+        { label: "≤ 40 (Doppel)", fn: (rem) => rem <= 40 },
+        { label: "41 – 100", fn: (rem) => rem > 40 && rem <= 100 },
+        { label: "101 – 170", fn: (rem) => rem > 100 && rem <= 170 },
+        { label: "> 170", fn: (rem) => rem > 170 }
+      ];
+      const maxB = Math.max(1, ...buckets.map((b) => resets.filter((r) => b.fn(Number(r.remaining) || 0)).length));
+      document.getElementById("resetBuckets").innerHTML = buckets.map((b) => {
+        const cnt = resets.filter((r) => b.fn(Number(r.remaining) || 0)).length;
+        const pct = Math.round((cnt / maxB) * 100);
+        return `
+          <div class="bucket-row">
+            <span style="color:var(--cream-muted);font-weight:700;">${b.label}</span>
+            <div class="bucket-track"><div class="bucket-fill" style="width:${pct}%"></div></div>
+            <strong style="text-align:right;">${cnt}</strong>
+          </div>
+        `;
+      }).join("");
+
+      // Trend-Streifen
+      document.getElementById("trendStrip").innerHTML = rows.slice(-40).map((r) =>
+        `<div class="trend-cell ${r.cleared ? "" : "fail"}" title="${r.startScore}/${r.dartLimit}D · ${r.cleared ? r.dartsUsed + " Darts" : r.remaining + " Rest"}"></div>`
+      ).join("");
+
+      // Historie (neueste zuerst)
+      const reversed = [...rows].reverse();
+      box.innerHTML = reversed.map((item, idx) => `
+        <div class="rank-item ${item.cleared ? "" : "fail-item"}">
           <div>
-            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">#${idx + 1} · ${item.date}</div>
-            <div style="font-size: 18px; font-weight: 700;">${item.startScore} · Limit ${item.dartLimit} Darts</div>
+            <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">#${idx + 1} · ${item.date || ""}</div>
+            <div style="font-size: 18px; font-weight: 700;">${item.startScore} · Limit ${item.dartLimit} Darts${item.round ? ` · Runde ${item.round}` : ""}</div>
           </div>
           <div style="text-align: right;">
             <div style="font-size: 12px; color: var(--cream-muted); text-transform: uppercase;">${item.cleared ? "Gecheckt" : "Reset"}</div>
@@ -46,17 +309,29 @@
               ${item.cleared ? `${item.dartsUsed} Darts` : `${item.remaining} Rest`}
             </div>
           </div>
-        `;
-        box.appendChild(div);
-      });
-    };
+        </div>
+      `).join("");
+    }
+
+    function exportPressureJson() {
+      const data = localStorage.getItem(STORAGE_KEY) || "[]";
+      const blob = new Blob([data], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pressure-stats-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
 
     function clearPressureStats() {
       if (confirm("Pressure-Leg-Statistik wirklich löschen?")) {
-        localStorage.removeItem("adtrainingsPressureHistory");
-        location.reload();
+        localStorage.removeItem(STORAGE_KEY);
+        renderStats();
       }
     }
+
+    window.addEventListener("DOMContentLoaded", renderStats);
   </script>
 </body>
 </html>

@@ -42,6 +42,7 @@ let state = {
   awaitingLegTakeout: false,
   awaitingEndTakeout: false,
   lastBoardThrowsCount: 0,
+  isReplayingCorrection: false,
 
   roundNumber: 1,
   remaining: 170,
@@ -55,6 +56,99 @@ let state = {
   sessionResults: [],
   pendingEndSummary: null
 };
+
+/* ---------- Caller & E-Dart FX Queue-Wrapper ---------- */
+const fxAudio = (() => {
+  let queue = Promise.resolve();
+  let lastCallSig = "";
+  let lastCallTs = 0;
+
+  function resetQueue() {
+    queue = Promise.resolve();
+    lastCallSig = "";
+    lastCallTs = 0;
+  }
+
+  function withTimeout(promise, ms = 1800) {
+    return Promise.race([
+      Promise.resolve(promise).catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, ms))
+    ]);
+  }
+
+  function enqueue(fn, timeoutMs = 1800) {
+    queue = queue.then(() => withTimeout(fn(), timeoutMs));
+    return queue;
+  }
+
+  function playEdartFx(label) {
+    const ed = window.ADEdart;
+    if (!ed) return;
+    const enabled = typeof ed.isEnabled === "function" ? ed.isEnabled() : ed.mode !== "off";
+    if (!enabled) return;
+
+    if (typeof ed.playDart === "function") return ed.playDart(label);
+    if (typeof ed.play === "function") return ed.play(label);
+  }
+
+  function callCaller(method, ...args) {
+    const caller = window.ADCaller;
+    if (!caller || typeof caller[method] !== "function") return;
+    if (caller.mode === "off") return;
+
+    if (method === "turn" || method === "bust" || method === "gameShot") {
+      const sig = `${method}:${args.join("|")}`;
+      const now = Date.now();
+      if (sig === lastCallSig && now - lastCallTs < 1200) return;
+      lastCallSig = sig;
+      lastCallTs = now;
+    }
+
+    return caller[method](...args);
+  }
+
+  function dartThenFx(label) {
+    enqueue(() => playEdartFx(label), 1800);
+    enqueue(() => callCaller("dart", label), 1800);
+  }
+
+  function turnAfterFx(score, remaining) {
+    enqueue(() => callCaller("turn", score, remaining), 1800);
+  }
+
+  function bustAfterFx() {
+    enqueue(() => callCaller("bust"), 1800);
+  }
+
+  function gameShotAfterFx() {
+    enqueue(() => callCaller("gameShot"), 1800);
+  }
+
+  function unlock() {
+    if (window.ADCaller && typeof window.ADCaller.unlock === "function") {
+      window.ADCaller.unlock();
+    }
+  }
+
+  return { resetQueue, dartThenFx, turnAfterFx, bustAfterFx, gameShotAfterFx, unlock };
+})();
+
+function toggleEdartFx() {
+  const ed = window.ADEdart;
+  if (ed && typeof ed.toggle === "function") {
+    ed.toggle();
+  }
+  syncEdartToggleUi();
+}
+
+function syncEdartToggleUi() {
+  const btn = document.getElementById("btnToggleEdart");
+  if (!btn) return;
+  const ed = window.ADEdart;
+  const on = ed ? (typeof ed.isEnabled === "function" ? ed.isEnabled() : ed.mode !== "off") : true;
+  btn.textContent = on ? "E-Dart FX: AN" : "E-Dart FX: AUS";
+  btn.classList.toggle("active-toggle", Boolean(on));
+}
 
 ws.onopen = () => updateBoardBadge("ready", false);
 ws.onerror = () => updateBoardBadge("disconnected", false);
@@ -78,7 +172,6 @@ ws.onmessage = (msg) => {
     return;
   }
 
-  // 1) Neue Pfeile verarbeiten, solange kein Takeout/Leg-Ende ansteht
   if (
     state.phase === "playing" &&
     !state.waitingForTakeout &&
@@ -106,7 +199,6 @@ ws.onmessage = (msg) => {
     }
   }
 
-  // 2) Warten auf Pfeile ziehen (analog zu x01.js)
   if (state.waitingForTakeout || state.awaitingLegTakeout || state.awaitingEndTakeout) {
     updateBoardBadge("takeout", true);
 
@@ -131,7 +223,6 @@ ws.onmessage = (msg) => {
         return;
       }
 
-      // Normale nächste Aufnahme im selben Leg
       closeCorrModal();
       state.turnStartRemaining = state.remaining;
       state.currentTurnDarts = [];
@@ -164,6 +255,7 @@ function updateBoardBadge(status, waiting) {
 }
 
 function resetBoard() {
+  fxAudio.resetQueue();
   fetch(`http://${boardIp}:3180/api/reset`, { method: "POST" }).catch(() => {});
 }
 
@@ -210,6 +302,9 @@ function undoLastDart() {
 }
 
 function startPressureSession(startScore, totalRounds, dartLimit) {
+  fxAudio.unlock();
+  fxAudio.resetQueue();
+
   config.startScore = Number(startScore) || 170;
   config.totalRounds = Number(totalRounds) || 0;
   config.dartLimit = Number(dartLimit) || 12;
@@ -225,10 +320,12 @@ function startPressureSession(startScore, totalRounds, dartLimit) {
 
   document.getElementById("startScreen").style.display = "none";
   document.getElementById("gameInterface").style.display = "block";
+  syncEdartToggleUi();
   beginNewLeg();
 }
 
 function beginNewLeg() {
+  fxAudio.resetQueue();
   state.phase = "playing";
   state.remaining = config.startScore;
   state.turnStartRemaining = config.startScore;
@@ -236,6 +333,7 @@ function beginNewLeg() {
   state.legDarts = 0;
   state.currentTurnDarts = [];
   state.turnBusted = false;
+  state.isReplayingCorrection = false;
   state.undoStack = [];
   state.awaitingLegTakeout = false;
   state.waitingForTakeout = false;
@@ -293,10 +391,15 @@ function processDart(raw, skipSnapshot = false) {
   state.currentTurnDarts.push({ ...d, bust: isBust });
   state.legDarts += 1;
 
+  if (!state.isReplayingCorrection) {
+    fxAudio.dartThenFx(d.name);
+  }
+
   if (isBust) {
     state.turnBusted = true;
     state.remaining = state.turnStartRemaining;
     if (typeof triggerPressureFlash === "function") triggerPressureFlash(false);
+    if (!state.isReplayingCorrection) fxAudio.bustAfterFx();
 
     if (state.legDarts >= config.dartLimit) {
       finishLeg(false);
@@ -314,6 +417,7 @@ function processDart(raw, skipSnapshot = false) {
 
   if (isCheckout) {
     if (typeof triggerPressureFlash === "function") triggerPressureFlash(true);
+    if (!state.isReplayingCorrection) fxAudio.gameShotAfterFx();
     finishLeg(true);
     renderUI();
     return;
@@ -321,12 +425,16 @@ function processDart(raw, skipSnapshot = false) {
 
   if (state.legDarts >= config.dartLimit) {
     if (typeof triggerPressureFlash === "function") triggerPressureFlash(false);
+    const turnScore = state.turnStartRemaining - state.remaining;
+    if (!state.isReplayingCorrection) fxAudio.turnAfterFx(turnScore, state.remaining);
     finishLeg(false);
     renderUI();
     return;
   }
 
   if (state.currentTurnDarts.length === 3) {
+    const turnScore = state.turnStartRemaining - state.remaining;
+    if (!state.isReplayingCorrection) fxAudio.turnAfterFx(turnScore, state.remaining);
     state.waitingForTakeout = true;
     updateBoardBadge("takeout", true);
     setBanner(`Aufnahme beendet · Noch ${config.dartLimit - state.legDarts} Darts – bitte Pfeile ziehen.`, "");
@@ -346,7 +454,6 @@ function applyPressureCorrection(idx, preset) {
   }));
   saved[idx] = { name: preset.name, segmentNumber: preset.num, multiplier: preset.mult };
 
-  // Aktuelle Aufnahme sauber auf Basis von turnStartRemaining neu durchlaufen
   state.legDarts -= state.currentTurnDarts.length;
   state.legPoints -= (state.turnStartRemaining - state.remaining);
   state.remaining = state.turnStartRemaining;
@@ -354,11 +461,13 @@ function applyPressureCorrection(idx, preset) {
   state.turnBusted = false;
   state.waitingForTakeout = false;
 
+  state.isReplayingCorrection = true;
   saved.forEach((d) => {
     if (!state.turnBusted && !state.awaitingLegTakeout && !state.awaitingEndTakeout) {
       processDart(d, true);
     }
   });
+  state.isReplayingCorrection = false;
 }
 
 function finishLeg(cleared) {
