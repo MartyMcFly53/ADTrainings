@@ -169,7 +169,7 @@
     }
 
     enqueue(key) {
-      if (this.mode === "off" || !key) return;
+      if (this.mode === "off" || key === null || key === undefined || key === "") return;
       this.queue.push(String(key));
       this._drain();
     }
@@ -192,10 +192,23 @@
       this.queue = [];
     }
 
-    async _getLocalUrl(key) {
+    _candidatesForKey(key) {
+      if (key === "0") {
+        return ["0", "no_score", "noscore"];
+      }
+      if (key === "bust") {
+        return ["bust", "0", "no_score", "noscore"];
+      }
+      if (key === "game_shot") {
+        return ["game_shot", "gameshot", "gameshot_and_the_leg", "game_shot_and_the_leg"];
+      }
+      return [key];
+    }
+
+    async _getLocalUrl(candidate) {
       if (!this.dirHandle || !this.dirReady) return null;
       try {
-        const fh = await this.dirHandle.getFileHandle(`${key}.mp3`);
+        const fh = await this.dirHandle.getFileHandle(`${candidate}.mp3`);
         const file = await fh.getFile();
         return URL.createObjectURL(file);
       } catch {
@@ -211,32 +224,33 @@
       if (this.playing || this.queue.length === 0) return;
       this.playing = true;
       const key = this.queue.shift();
-      let objectUrl = null;
+      const candidates = this._candidatesForKey(key);
 
       try {
         if (this.mode === "local") {
           if (!this.dirReady) await this.restoreFolder(false);
-          objectUrl = await this._getLocalUrl(key);
-          if (!objectUrl && key === "bust") objectUrl = await this._getLocalUrl("0");
-          if (objectUrl) {
-            await this._play(objectUrl, false);
-            return;
+          for (const cand of candidates) {
+            const objectUrl = await this._getLocalUrl(cand);
+            if (objectUrl) {
+              try {
+                await this._play(objectUrl, false);
+                return;
+              } finally {
+                URL.revokeObjectURL(objectUrl);
+              }
+            }
           }
         }
 
         const folder = this._fallbackRepoFolder();
-        const primary = `${this.soundsRoot}/${folder}/${key}.mp3`;
-        try {
-          await this._play(primary, true);
-        } catch {
-          if (key === "bust") {
-            try {
-              await this._play(`${this.soundsRoot}/${folder}/0.mp3`, true);
-            } catch {}
-          }
+        for (const cand of candidates) {
+          const url = `${this.soundsRoot}/${folder}/${cand}.mp3`;
+          try {
+            await this._play(url, true);
+            return;
+          } catch {}
         }
       } finally {
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
         this.playing = false;
         this._drain();
       }
