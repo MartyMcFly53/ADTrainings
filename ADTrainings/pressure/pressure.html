@@ -6,11 +6,16 @@
   <title>Pressure Leg (Sudden Death)</title>
   <link rel="stylesheet" href="pressure.css" />
 </head>
-<body>
+<body class="pressure-normal">
   <div class="app">
     <header class="module-header">
-      <h1>PRESSURE LEG</h1>
-      <p class="subtitle">Sudden Death · Runden-Training mit festem Dart-Limit (Double Out)</p>
+      <div class="brand-lockup">
+        <h1>PRESSURE LEG</h1>
+        <span class="brand-sep">//</span>
+        <span class="subtitle"><span>Sudden Death</span></span>
+        <span class="brand-sep">//</span>
+        <span class="subtitle-meta">Broadcast Arena</span>
+      </div>
 
       <div class="header-actions">
         <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
@@ -26,121 +31,147 @@
 
     <!-- Start-Auswahl -->
     <section id="startScreen" class="board-card">
-      <div class="section-title">Startwert wählen</div>
-      <div class="option-grid four-col" id="startSelector">
-        <button type="button" class="seg-btn" data-start="121">121</button>
-        <button type="button" class="seg-btn selected" data-start="170">170</button>
-        <button type="button" class="seg-btn" data-start="301">301</button>
-        <button type="button" class="seg-btn" data-start="501">501</button>
+      <div class="setup-grid">
+        <div>
+          <div class="config-block">
+            <div class="section-title">01 / Startwert</div>
+            <div class="option-grid four-col" id="startSelector">
+              <button type="button" class="seg-btn" data-start="121">121</button>
+              <button type="button" class="seg-btn selected" data-start="170">170</button>
+              <button type="button" class="seg-btn" data-start="301">301</button>
+              <button type="button" class="seg-btn" data-start="501">501</button>
+            </div>
+          </div>
+
+          <div class="config-block">
+            <div class="section-title">02 / Runden (Legs)</div>
+            <div class="option-grid four-col" id="roundsSelector">
+              <button type="button" class="seg-btn" data-rounds="5">5</button>
+              <button type="button" class="seg-btn selected" data-rounds="10">10</button>
+              <button type="button" class="seg-btn" data-rounds="20">20</button>
+              <button type="button" class="seg-btn" data-rounds="0">Endlos</button>
+            </div>
+          </div>
+
+          <div class="config-block">
+            <div class="section-title">03 / Punkteabzug</div>
+            <div class="option-grid two-col-select" id="deductionSelector">
+              <button type="button" class="seg-btn selected" data-deduction="instant">Sofort (Dart)</button>
+              <button type="button" class="seg-btn" data-deduction="turn">Nach Aufnahme</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">04 / Dart-Limit (Sudden Death) &amp; Ziel-AVG</div>
+          <div class="option-grid limit-grid" id="limitSelector">
+            <button type="button" class="seg-btn limit-btn" data-limit="9">
+              <span class="limit-darts">9 Darts</span>
+              <span class="limit-avg" data-avg-for="9">-</span>
+            </button>
+            <button type="button" class="seg-btn limit-btn selected" data-limit="12">
+              <span class="limit-darts">12 Darts</span>
+              <span class="limit-avg" data-avg-for="12">-</span>
+            </button>
+            <button type="button" class="seg-btn limit-btn" data-limit="15">
+              <span class="limit-darts">15 Darts</span>
+              <span class="limit-avg" data-avg-for="15">-</span>
+            </button>
+            <button type="button" class="seg-btn limit-btn" data-limit="18">
+              <span class="limit-darts">18 Darts</span>
+              <span class="limit-avg" data-avg-for="18">-</span>
+            </button>
+            <button type="button" class="seg-btn limit-btn" data-limit="21">
+              <span class="limit-darts">21 Darts</span>
+              <span class="limit-avg" data-avg-for="21">-</span>
+            </button>
+            <button type="button" class="seg-btn limit-btn" data-limit="24">
+              <span class="limit-darts">24 Darts</span>
+              <span class="limit-avg" data-avg-for="24">-</span>
+            </button>
+            <button type="button" class="seg-btn limit-btn" data-limit="25">
+              <span class="limit-darts">25 Darts</span>
+              <span class="limit-avg" data-avg-for="25">-</span>
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div class="section-title">Runden (Legs pro Session)</div>
-      <div class="option-grid four-col" id="roundsSelector">
-        <button type="button" class="seg-btn" data-rounds="5">5 Runden</button>
-        <button type="button" class="seg-btn selected" data-rounds="10">10 Runden</button>
-        <button type="button" class="seg-btn" data-rounds="20">20 Runden</button>
-        <button type="button" class="seg-btn" data-rounds="0">Endlos</button>
+      <div class="setup-footer">
+        <button type="button" class="start-btn" onclick="startPressureFromUI()"><span>Session starten</span></button>
       </div>
-
-      <div class="section-title">Punkteabzug</div>
-      <div class="option-grid four-col" id="deductionSelector" style="max-width: 540px; grid-template-columns: repeat(2, 1fr);">
-        <button type="button" class="seg-btn selected" data-deduction="instant">Sofort (Dart)</button>
-        <button type="button" class="seg-btn" data-deduction="turn">Nach Aufnahme</button>
-      </div>
-
-      <div class="section-title">Dart-Limit (Sudden Death) &amp; benötigter AVG</div>
-      <div class="option-grid limit-grid" id="limitSelector">
-        <button type="button" class="seg-btn limit-btn" data-limit="9">
-          <span class="limit-darts">9 Darts</span>
-          <span class="limit-avg" data-avg-for="9">-</span>
-        </button>
-        <button type="button" class="seg-btn limit-btn selected" data-limit="12">
-          <span class="limit-darts">12 Darts</span>
-          <span class="limit-avg" data-avg-for="12">-</span>
-        </button>
-        <button type="button" class="seg-btn limit-btn" data-limit="15">
-          <span class="limit-darts">15 Darts</span>
-          <span class="limit-avg" data-avg-for="15">-</span>
-        </button>
-        <button type="button" class="seg-btn limit-btn" data-limit="18">
-          <span class="limit-darts">18 Darts</span>
-          <span class="limit-avg" data-avg-for="18">-</span>
-        </button>
-        <button type="button" class="seg-btn limit-btn" data-limit="21">
-          <span class="limit-darts">21 Darts</span>
-          <span class="limit-avg" data-avg-for="21">-</span>
-        </button>
-        <button type="button" class="seg-btn limit-btn" data-limit="24">
-          <span class="limit-darts">24 Darts</span>
-          <span class="limit-avg" data-avg-for="24">-</span>
-        </button>
-        <button type="button" class="seg-btn limit-btn" data-limit="25">
-          <span class="limit-darts">25 Darts</span>
-          <span class="limit-avg" data-avg-for="25">-</span>
-        </button>
-      </div>
-
-      <button type="button" class="start-btn" onclick="startPressureFromUI()">Session starten</button>
     </section>
 
     <!-- Aktives Spiel -->
     <section id="gameInterface" style="display: none;">
       <div class="stage-grid">
         <div class="board-card" id="mainPressureCard">
+          <!-- VARIANTE 1: TV Lower-Third / Split-Tag -->
           <div class="score-hero">
-            <div>
-              <div class="stat-label" id="roundLabel">Runde 1 / 10 · Restpunkte</div>
-              <div class="score-big" id="remainingScore">170</div>
+            <div class="split-tag-bar">
+              <div class="split-tag-leg" id="roundLegBadge">LEG 01 / 10</div>
+              <div class="split-tag-info" id="roundLabel">RESTPUNKTE · 170 START</div>
+              <div class="split-tag-mode">DOUBLE OUT</div>
             </div>
-            <div class="checkout-pill" id="checkoutHint">T20 · T20 · BULL</div>
-          </div>
 
-          <div class="section-title" style="text-align:left;">Aufnahme-Schienen (Rest-Darts)</div>
-          <div class="pressure-rails" id="pressureRails"></div>
+            <div class="score-hero-body">
+              <div class="score-scale-wrap">
+                <div class="calib-ticks" aria-hidden="true"></div>
+                <div class="score-big" id="remainingScore">170</div>
+              </div>
 
-          <div class="hud-row">
-            <div class="stat-box">
-              <div class="stat-label">Noch Darts</div>
-              <div class="stat-num" id="dartsLeft">12</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">3-Dart AVG</div>
-              <div class="stat-num" id="threeDartAvg">0.0</div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-label">Geworfen</div>
-              <div class="stat-num" id="dartsThrown">0</div>
+              <div class="hw-stack">
+                <div class="hw-module">
+                  <span class="hw-module-label">Rest-Darts:</span>
+                  <div class="darts-left-box" id="dartsLeft">12</div>
+                </div>
+                <div class="checkout-pill" id="checkoutHint">T20 · T20 · BULL</div>
+              </div>
             </div>
           </div>
 
-          <div class="section-title" style="text-align:left; margin-top:8px;">
-            Aktuelle Aufnahme (zum Korrigieren anklicken)
-          </div>
-          <div class="throws-row">
-            <div class="throw-slot" id="throwBox0" onclick="openCorrection(0)">
-              <div class="stat-label">Pfeil 1</div>
-              <div id="throw0" class="throw-val">-</div>
-            </div>
-            <div class="throw-slot" id="throwBox1" onclick="openCorrection(1)">
-              <div class="stat-label">Pfeil 2</div>
-              <div id="throw1" class="throw-val">-</div>
-            </div>
-            <div class="throw-slot" id="throwBox2" onclick="openCorrection(2)">
-              <div class="stat-label">Pfeil 3</div>
-              <div id="throw2" class="throw-val">-</div>
-            </div>
-          </div>
+          <div class="card-body-pad">
+            <div class="section-title">Aufnahme-Schienen (Rest-Darts)</div>
+            <div class="pressure-rails" id="pressureRails"></div>
 
-          <div class="action-strip">
-            <button type="button" class="hdr-btn" id="btnUndo" onclick="undoLastDart()">Undo letzter Dart</button>
-            <button type="button" class="hdr-btn" onclick="skipToNextLeg()">Runde überspringen</button>
-          </div>
+            <div class="hud-row">
+              <div class="stat-box">
+                <div class="stat-label">3-Dart AVG</div>
+                <div class="stat-num" id="threeDartAvg">0.0</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Geworfen</div>
+                <div class="stat-num" id="dartsThrown">0</div>
+              </div>
+            </div>
 
-          <div class="status-banner" id="gameStatusInfo">Bereit für den ersten Wurf.</div>
+            <div class="section-title">Aktuelle Aufnahme (zum Korrigieren anklicken)</div>
+            <div class="throws-row">
+              <div class="throw-slot" id="throwBox0" onclick="openCorrection(0)">
+                <div class="stat-label">Pfeil 1</div>
+                <div id="throw0" class="throw-val">-</div>
+              </div>
+              <div class="throw-slot" id="throwBox1" onclick="openCorrection(1)">
+                <div class="stat-label">Pfeil 2</div>
+                <div id="throw1" class="throw-val">-</div>
+              </div>
+              <div class="throw-slot" id="throwBox2" onclick="openCorrection(2)">
+                <div class="stat-label">Pfeil 3</div>
+                <div id="throw2" class="throw-val">-</div>
+              </div>
+            </div>
+
+            <div class="action-strip">
+              <button type="button" class="hdr-btn" id="btnUndo" onclick="undoLastDart()">Undo letzter Dart</button>
+              <button type="button" class="hdr-btn" onclick="skipToNextLeg()">Runde überspringen</button>
+            </div>
+
+            <div class="status-banner" id="gameStatusInfo">Bereit für den ersten Wurf.</div>
+          </div>
         </div>
 
         <aside class="board-card side-panel">
-          <div class="section-title" style="text-align:left;">Session-Bilanz</div>
+          <div class="section-title">Session-Bilanz</div>
           <div class="hud-row two-col">
             <div class="stat-box">
               <div class="stat-label">Serie</div>
@@ -160,7 +191,7 @@
             </div>
           </div>
 
-          <div class="section-title" style="text-align:left; margin-top:18px;">Rundenverlauf</div>
+          <div class="section-title" style="margin-top:20px;">Rundenverlauf</div>
           <div class="history-dots" id="historyDots"></div>
         </aside>
       </div>
@@ -179,11 +210,11 @@
   <!-- Session-Ende-Modal -->
   <div class="modal-bg" id="sessionEndModal">
     <div class="modal-card">
-      <div class="section-title" style="color: #5fd38d;">SESSION BEENDET</div>
-      <h2 style="font-family: 'Cinzel', serif; font-size: 28px; margin-bottom: 12px;" id="sessionSummaryTitle"></h2>
-      <p style="color: var(--cream-muted); font-size: 16px;" id="sessionSummaryText"></p>
-      <div style="margin-top: 22px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
-        <button type="button" class="start-btn" style="font-size: 15px; padding: 14px 26px;" onclick="location.reload()">Neue Session</button>
+      <div class="section-title" style="color: var(--signal-green);">SESSION BEENDET</div>
+      <h2 style="font-family: 'Barlow Condensed', sans-serif; font-size: 32px; letter-spacing: 1px; margin-bottom: 10px;" id="sessionSummaryTitle"></h2>
+      <p style="color: var(--text-secondary); font-size: 15px;" id="sessionSummaryText"></p>
+      <div style="margin-top: 24px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="start-btn" style="font-size: 18px; padding: 13px 26px; width: auto;" onclick="location.reload()"><span>Neue Session</span></button>
         <a href="pressure-stats.html" class="hdr-btn">Statistik</a>
       </div>
     </div>
@@ -280,6 +311,42 @@
       void card.offsetWidth;
       card.classList.add(isWin ? "win-flash" : "reset-flash");
     }
+
+    /* Synchronisiert den Split-Tag (LEG 01 / 10) und den Critical-Zustand (ohne Endlosschleife) */
+    function syncPressureHeroState() {
+      const dartsEl = document.getElementById("dartsLeft");
+      if (dartsEl) {
+        const left = Number(dartsEl.textContent);
+        document.body.classList.remove("pressure-normal", "pressure-warning", "pressure-critical");
+        if (left <= 3) {
+          document.body.classList.add("pressure-critical");
+        } else if (left <= 6) {
+          document.body.classList.add("pressure-warning");
+        } else {
+          document.body.classList.add("pressure-normal");
+        }
+      }
+
+      const legBadge = document.getElementById("roundLegBadge");
+      if (legBadge && typeof state !== "undefined" && typeof config !== "undefined") {
+        const rNum = String(state.roundNumber || 1).padStart(2, "0");
+        legBadge.textContent = config.totalRounds > 0
+          ? `LEG ${rNum} / ${config.totalRounds}`
+          : `LEG ${rNum} · ENDLOS`;
+      }
+    }
+
+    const pressureObserver = new MutationObserver(syncPressureHeroState);
+
+    const targetDartsLeft = document.getElementById("dartsLeft");
+    const targetRoundLabel = document.getElementById("roundLabel");
+    if (targetDartsLeft) {
+      pressureObserver.observe(targetDartsLeft, { childList: true, characterData: true, subtree: true });
+    }
+    if (targetRoundLabel) {
+      pressureObserver.observe(targetRoundLabel, { childList: true, characterData: true, subtree: true });
+    }
+    syncPressureHeroState();
   </script>
 </body>
 </html>

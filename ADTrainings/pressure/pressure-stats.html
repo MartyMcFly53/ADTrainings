@@ -13,6 +13,8 @@
       align-items: center;
       justify-content: space-between;
       margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line-subtle);
     }
     .filter-group {
       display: flex;
@@ -21,25 +23,30 @@
       align-items: center;
     }
     .filter-select {
-      background: var(--panel-elev);
-      color: var(--cream);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 9px 12px;
-      font-size: 14px;
-      font-weight: 700;
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--line-hardware);
+      border-radius: 4px;
+      padding: 8px 12px;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-select:focus {
+      outline: none;
+      border-color: var(--text-primary);
     }
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
       margin-bottom: 20px;
     }
     .two-col-stats {
       display: grid;
       grid-template-columns: 1.25fr 1fr;
-      gap: 18px;
-      margin-bottom: 20px;
+      gap: 16px;
     }
     @media (max-width: 980px) {
       .two-col-stats { grid-template-columns: 1fr; }
@@ -47,81 +54,84 @@
     .matrix-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
     }
     .matrix-table th, .matrix-table td {
-      border: 1px solid var(--border);
-      padding: 8px 10px;
+      border: 1px solid var(--line-subtle);
+      padding: 9px 8px;
       text-align: center;
     }
     .matrix-table th {
-      background: var(--panel-elev);
-      color: var(--cream-muted);
-      font-size: 12px;
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: 11px;
       text-transform: uppercase;
     }
     .bucket-row {
       display: grid;
-      grid-template-columns: 115px 1fr 56px;
+      grid-template-columns: 115px 1fr 44px;
       gap: 10px;
       align-items: center;
       margin-bottom: 10px;
-      font-size: 14px;
+      font-size: 13px;
     }
     .bucket-track {
-      height: 14px;
-      background: var(--panel-elev);
-      border: 1px solid var(--border);
-      border-radius: 6px;
+      height: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--line-subtle);
+      border-radius: 2px;
       overflow: hidden;
     }
     .bucket-fill {
       height: 100%;
-      background: var(--accent-red);
+      background: var(--signal-red);
     }
     .trend-strip {
       display: flex;
       gap: 4px;
       flex-wrap: wrap;
-      margin-top: 10px;
+      margin-top: 12px;
     }
     .trend-cell {
-      width: 16px;
-      height: 26px;
-      border-radius: 4px;
-      background: var(--accent-green-bright);
-      opacity: 0.9;
+      width: 14px;
+      height: 24px;
+      border-radius: 2px;
+      background: var(--signal-green);
     }
-    .trend-cell.fail { background: var(--accent-red); }
+    .trend-cell.fail {
+      background: var(--signal-red);
+    }
     .combo-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 12px;
+      gap: 10px;
     }
     .combo-card {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 14px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--accent-gold);
-      border-radius: 10px;
-      padding: 16px 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--line-subtle);
+      border-left: 3px solid var(--signal-amber);
+      border-radius: 4px;
+      padding: 15px 16px;
     }
-    .combo-card.good { border-left-color: var(--accent-green-bright); }
-    .combo-card.bad { border-left-color: var(--accent-red); }
+    .combo-card.good { border-left-color: var(--signal-green); }
+    .combo-card.bad { border-left-color: var(--signal-red); }
     .hf-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
     }
     .hf-chip {
-      background: var(--panel-elev);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--line-subtle);
+      border-radius: 4px;
       padding: 10px 14px;
-      font-size: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
       font-weight: 700;
       display: flex;
       flex-direction: column;
@@ -129,16 +139,19 @@
     }
     .hf-chip small {
       font-size: 11px;
-      color: var(--cream-muted);
+      color: var(--text-muted);
       font-weight: 500;
     }
   </style>
 </head>
-<body>
+<body class="pressure-normal">
   <div class="app">
     <header class="module-header">
-      <h1>PRESSURE STATISTIK</h1>
-      <p class="subtitle">Checkouts, Druckpunkte &amp; Sudden-Death-Resets</p>
+      <div class="brand-lockup">
+        <h1>PRESSURE STATISTIK</h1>
+        <span class="subtitle">Analytics</span>
+        <p class="subtitle-meta">Checkouts, Druckpunkte &amp; Sudden-Death-Resets</p>
+      </div>
 
       <div class="header-actions">
         <a href="pressure.html" class="hdr-btn">Zurück zum Spiel</a>
@@ -148,7 +161,7 @@
       </div>
     </header>
 
-    <div class="board-card" style="margin-bottom: 20px;">
+    <div class="board-card" style="margin-bottom: 18px;">
       <div class="stats-toolbar">
         <div class="filter-group">
           <select id="filterStart" class="filter-select" onchange="renderStats()">
@@ -174,32 +187,32 @@
             <option value="reset">Nur Reset</option>
           </select>
         </div>
-        <div id="filterCountLabel" style="font-size: 14px; color: var(--cream-muted); font-weight: 700;"></div>
+        <div id="filterCountLabel" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-secondary); font-weight: 700;"></div>
       </div>
 
       <div class="kpi-grid" id="kpiGrid"></div>
 
       <div class="two-col-stats">
-        <div class="board-card" style="padding: 18px;">
-          <div class="section-title" style="text-align:left;">Clear-Quote Matrix (Startwert × Limit)</div>
+        <div style="background: var(--bg-surface); border: 1px solid var(--line-subtle); border-radius: 4px; padding: 18px;">
+          <div class="section-title">Clear-Quote Matrix (Startwert × Limit)</div>
           <div style="overflow-x:auto;" id="matrixWrap"></div>
         </div>
-        <div class="board-card" style="padding: 18px;">
-          <div class="section-title" style="text-align:left;">Nicht geschaffte Legs: Restpunkte &amp; Trend (letzte 40)</div>
-          <div style="font-size:12px; color:var(--cream-muted); margin-bottom:10px;">Balken: nur Reset-Legs · Streifen: Grün = Clear, Rot = Reset</div>
+        <div style="background: var(--bg-surface); border: 1px solid var(--line-subtle); border-radius: 4px; padding: 18px;">
+          <div class="section-title">Nicht geschaffte Legs: Restpunkte &amp; Trend (letzte 40)</div>
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Balken: nur Reset-Legs · Streifen: Grün = Clear, Rot = Reset</div>
           <div id="resetBuckets"></div>
           <div class="trend-strip" id="trendStrip"></div>
         </div>
       </div>
     </div>
 
-    <div class="board-card" style="margin-bottom: 20px; padding: 18px;">
-      <div class="section-title" style="text-align:left;">Highfinishes (Top 10)</div>
+    <div class="board-card" style="margin-bottom: 18px; padding: 20px;">
+      <div class="section-title">Highfinishes (Top 10)</div>
       <div class="hf-list" id="highFinishes"></div>
     </div>
 
-    <div class="board-card" style="padding: 18px;">
-      <div class="section-title" style="text-align:left;">Gespielte Kombinationen (Clear-Quote)</div>
+    <div class="board-card" style="padding: 20px;">
+      <div class="section-title">Gespielte Kombinationen (Clear-Quote)</div>
       <div class="combo-grid" id="comboTiles"></div>
     </div>
   </div>
@@ -241,9 +254,11 @@
 
     function getCheckoutValue(row) {
       if (!row?.cleared) return null;
-      if (typeof row.checkout === "number" && Number.isFinite(row.checkout)) return row.checkout;
-      const start = Number(row.startScore);
-      return Number.isFinite(start) ? start : null;
+      const val = Number(row.checkout);
+      // Ein echtes Dart-Finish (3 Darts, Double Out) kann maximal 170 sein.
+      // Alte Fehleinträge (z. B. 301/501) werden dadurch ausgefiltert.
+      if (Number.isFinite(val) && val >= 2 && val <= 170) return val;
+      return null;
     }
 
     function getRowTime(row) {
@@ -264,8 +279,8 @@
         document.getElementById("resetBuckets").innerHTML = "";
         document.getElementById("trendStrip").innerHTML = "";
         document.getElementById("filterCountLabel").textContent = "0 Einträge";
-        comboBox.innerHTML = "<div style='color: var(--cream-muted);'>Noch keine Pressure Legs gespeichert.</div>";
-        hfBox.innerHTML = "<div class='hf-chip' style='color: var(--cream-muted);'>–</div>";
+        comboBox.innerHTML = "<div style='color: var(--text-muted);'>Noch keine Pressure Legs gespeichert.</div>";
+        hfBox.innerHTML = "<div class='hf-chip' style='color: var(--text-muted);'>–</div>";
         return;
       }
 
@@ -285,16 +300,16 @@
       const bestStreak = calcBestStreak(rows);
 
       kpiGrid.innerHTML = [
-        ["Clear-Quote", rate, "var(--accent-green-bright)"],
-        ["Clears / Legs", `${clears.length} / ${rows.length}`, "var(--cream)"],
-        ["Bester Lauf", bestStreak, "var(--accent-gold)"],
-        ["Bestes Leg", bestDarts === "-" ? "-" : `${bestDarts} Darts`, "var(--cream)"],
-        ["Ø Darts (Clear)", avgClearDarts, "var(--accent-gold)"],
-        ["Ø Rest (Reset)", avgResetRem, "#ff8c8c"]
+        ["Clear-Quote", rate, "var(--signal-green)"],
+        ["Clears / Legs", `${clears.length} / ${rows.length}`, "var(--text-primary)"],
+        ["Bester Lauf", bestStreak, "var(--signal-amber)"],
+        ["Bestes Leg", bestDarts === "-" ? "-" : `${bestDarts} Darts`, "var(--text-primary)"],
+        ["Ø Darts (Clear)", avgClearDarts, "var(--signal-amber)"],
+        ["Ø Rest (Reset)", avgResetRem, "var(--signal-red)"]
       ].map(([label, val, color]) => `
         <div class="stat-box">
           <div class="stat-label">${label}</div>
-          <div class="stat-num" style="font-size:28px;color:${color};">${val}</div>
+          <div class="stat-num" style="font-size:24px;color:${color};">${val}</div>
         </div>
       `).join("");
 
@@ -306,12 +321,12 @@
         limits.forEach((l) => {
           const cell = allRows.filter((r) => Number(r.startScore) === s && Number(r.dartLimit) === l);
           if (!cell.length) {
-            mHtml += `<td style="color:var(--cream-muted);">–</td>`;
+            mHtml += `<td style="color:var(--text-muted);">–</td>`;
           } else {
             const cOk = cell.filter((r) => r.cleared).length;
             const pct = Math.round((cOk / cell.length) * 100);
-            const col = pct >= 60 ? "var(--accent-green-bright)" : pct >= 30 ? "var(--accent-gold)" : "#ff8c8c";
-            mHtml += `<td style="color:${col};font-weight:700;">${pct}% <span style="font-size:11px;color:var(--cream-muted);">(${cOk}/${cell.length})</span></td>`;
+            const col = pct >= 60 ? "var(--signal-green)" : pct >= 30 ? "var(--signal-amber)" : "#ff9ea5";
+            mHtml += `<td style="color:${col};font-weight:700;">${pct}% <span style="font-size:11px;color:var(--text-muted);">(${cOk}/${cell.length})</span></td>`;
           }
         });
         mHtml += `</tr>`;
@@ -331,9 +346,9 @@
         const pct = Math.round((cnt / maxB) * 100);
         return `
           <div class="bucket-row">
-            <span style="color:var(--cream-muted);font-weight:700;">${b.label}</span>
+            <span style="color:var(--text-secondary);font-weight:600;">${b.label}</span>
             <div class="bucket-track"><div class="bucket-fill" style="width:${pct}%"></div></div>
-            <strong style="text-align:right;">${cnt}</strong>
+            <strong style="text-align:right; font-family:'JetBrains Mono',monospace;">${cnt}</strong>
           </div>
         `;
       }).join("");
@@ -342,9 +357,14 @@
         `<div class="trend-cell ${r.cleared ? "" : "fail"}" title="${r.startScore}/${r.dartLimit}D · ${r.cleared ? r.dartsUsed + " Darts" : r.remaining + " Rest"}"></div>`
       ).join("");
 
-      // Highfinishes (Top 10 mit Darts & Datum)
       const finishes = clears
-        .map((r) => ({ val: getCheckoutValue(r), darts: r.dartsUsed, date: r.date || "–", ts: getRowTime(r) }))
+        .map((r) => ({
+          val: getCheckoutValue(r),
+          darts: r.dartsUsed,
+          path: r.checkoutPath || "",
+          date: r.date || "–",
+          ts: getRowTime(r)
+        }))
         .filter((x) => x.val !== null)
         .sort((a, b) => b.val - a.val || (a.darts || 999) - (b.darts || 999) || b.ts - a.ts)
         .slice(0, 10);
@@ -352,13 +372,12 @@
       hfBox.innerHTML = finishes.length
         ? finishes.map((f, i) => `
             <div class="hf-chip">
-              <div>#${i + 1} · <span style="color:var(--accent-green-bright);">${f.val}</span> <span style="color:var(--cream-muted); font-weight:400;">(${f.darts || "?"} Darts)</span></div>
-              <small>${f.date}</small>
+              <div>#${i + 1} · <span style="color:var(--signal-green);">${f.val}</span> ${f.path ? `<span style="color:var(--signal-amber); font-weight:600;">(${f.path})</span>` : ""}</div>
+              <small>${f.darts || "?"} Darts · ${f.date}</small>
             </div>
           `).join("")
-        : "<div class='hf-chip' style='color: var(--cream-muted);'>Noch keine Finishes erfasst</div>";
+        : "<div class='hf-chip' style='color: var(--text-muted);'>Noch keine Finishes erfasst</div>";
 
-      // Kacheln je gespielter Kombination mit Datum & Clear-Quote hinten
       const comboMap = new Map();
       rows.forEach((r) => {
         const key = `${r.startScore}_${r.dartLimit}`;
@@ -387,19 +406,19 @@
         ? combos.map((g) => {
             const pct = Math.round((g.clears / g.total) * 100);
             const cls = pct >= 60 ? "good" : pct < 30 ? "bad" : "";
-            const col = pct >= 60 ? "var(--accent-green-bright)" : pct >= 30 ? "var(--accent-gold)" : "#ff8c8c";
+            const col = pct >= 60 ? "var(--signal-green)" : pct >= 30 ? "var(--signal-amber)" : "#ff9ea5";
             return `
               <div class="combo-card ${cls}">
                 <div>
-                  <div style="font-size:18px; font-weight:700;">${g.startScore} · ${g.dartLimit} Darts</div>
-                  <div style="font-size:12px; color:var(--cream-muted);">${g.clears} / ${g.total} gecheckt</div>
-                  <div style="font-size:11px; color:var(--cream-muted); margin-top:2px;">${g.lastDate}</div>
+                  <div style="font-family:'Barlow Condensed',sans-serif; font-size:20px; font-weight:700;">${g.startScore} · ${g.dartLimit} Darts</div>
+                  <div style="font-size:12px; color:var(--text-secondary);">${g.clears} / ${g.total} gecheckt</div>
+                  <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${g.lastDate}</div>
                 </div>
-                <div style="font-size:24px; font-weight:700; color:${col};">${pct}%</div>
+                <div style="font-family:'JetBrains Mono',monospace; font-size:22px; font-weight:700; color:${col};">${pct}%</div>
               </div>
             `;
           }).join("")
-        : "<div style='color: var(--cream-muted);'>Keine Kombinationen für den gewählten Filter.</div>";
+        : "<div style='color: var(--text-muted);'>Keine Kombinationen für den gewählten Filter.</div>";
     }
 
     function exportPressureJson() {
@@ -424,4 +443,3 @@
   </script>
 </body>
 </html>
-

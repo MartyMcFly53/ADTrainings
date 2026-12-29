@@ -864,6 +864,12 @@ function finishLeg(cleared) {
     : null;
   const streak = cleared ? (prevSessionEntry && prevSessionEntry.cleared ? prevSessionEntry.streak + 1 : 1) : 0;
 
+  // Echtes Checkout-Finish = Restpunkte zu Beginn der letzten (Check-)Aufnahme
+  const checkoutPoints = cleared ? state.turnStartRemaining : null;
+  const checkoutDarts = cleared
+    ? state.currentTurnDarts.filter((d) => !d.bust).map((d) => d.name).join(" · ")
+    : "";
+
   const entry = {
     sessionId: config.sessionId,
     timestamp: Date.now(),
@@ -875,7 +881,8 @@ function finishLeg(cleared) {
     dartsUsed: state.legDarts,
     remaining: state.remaining,
     cleared,
-    checkout: cleared ? config.startScore : null,
+    checkout: checkoutPoints,
+    checkoutPath: checkoutDarts,
     streak
   };
 
@@ -894,7 +901,7 @@ function finishLeg(cleared) {
   updateBoardBadge("takeout", true);
   setBanner(
     cleared
-      ? `Runde ${state.roundNumber} gecheckt (${state.legDarts} Darts)! Bitte Pfeile ziehen.`
+      ? `Runde ${state.roundNumber} gecheckt (${checkoutPoints} Finish · ${state.legDarts} Darts)! Bitte Pfeile ziehen.`
       : `Runde ${state.roundNumber} nicht geschafft (${state.remaining} Rest). Bitte Pfeile ziehen.`,
     cleared ? "win" : "fail"
   );
@@ -931,9 +938,7 @@ function getCheckoutHint(rem) {
 }
 
 function renderUI() {
-  const roundText = config.totalRounds > 0
-    ? `Runde ${state.roundNumber} / ${config.totalRounds} · Restpunkte`
-    : `Runde ${state.roundNumber} (Endlos) · Restpunkte`;
+  const roundText = `RESTPUNKTE · ${config.startScore} START`;
   document.getElementById("roundLabel").textContent = roundText;
   document.getElementById("remainingScore").textContent = state.remaining;
 
