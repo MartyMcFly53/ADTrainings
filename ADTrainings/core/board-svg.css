@@ -1,0 +1,61 @@
+.ad-board {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  overflow: visible;
+  user-select: none;
+}
+
+.ad-board path,
+.ad-board circle {
+  stroke: #0b0c0e;
+  stroke-width: 0.9;
+}
+
+.ad-board .num {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  fill: #b9b3a3;
+}
+
+.ad-board .num.on {
+  fill: #b9b3a3;
+}
+
+.ad-board .hl,
+.ad-board .dn {
+  fill: none;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.ad-board .dn {
+  fill: rgba(56, 210, 124, 0.34);
+  stroke: #38d27c;
+  stroke-width: 1.2;
+}
+
+.ad-board .dn.on,
+.ad-board .hl.on {
+  opacity: 1;
+}
+
+.ad-board .hl {
+  fill: rgba(255, 181, 49, 0.16);
+  stroke: #ffb531;
+  stroke-width: 2.4;
+}
+
+.ad-board .target-on {
+  stroke: #ffb531;
+  stroke-width: 2.2;
+  filter: drop-shadow(0 0 6px rgba(255, 181, 49, 0.75));
+}
+
+.ad-board .overlay-layer {
+  pointer-events: none;
+}

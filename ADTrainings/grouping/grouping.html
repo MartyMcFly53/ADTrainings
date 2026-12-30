@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grouping &amp; Cluster Lab</title>
+  <link rel="stylesheet" href="../pressure/pressure.css" />
+  <link rel="stylesheet" href="../core/board-svg.css" />
+  <link rel="stylesheet" href="grouping.css" />
+</head>
+<body class="pressure-normal">
+  <div class="app">
+    <header class="module-header">
+      <div class="brand-lockup">
+        <h1>GROUPING LAB</h1>
+        <span class="brand-sep">//</span>
+        <span class="subtitle"><span>Cluster</span></span>
+        <span class="brand-sep">//</span>
+        <span class="subtitle-meta" id="presetLabel">Broadcast Arena</span>
+      </div>
+
+      <div class="header-actions">
+        <div id="boardStatusBadge" class="status-ready">Board: Verbindet...</div>
+        <button type="button" class="hdr-btn active-toggle" id="btnToggleCloud" onclick="toggleCloud()">Wolke: AN</button>
+        <button type="button" class="hdr-btn" id="btnToggleZoom" onclick="toggleBoardZoom()">Zoom: AUS</button>
+        <button type="button" class="hdr-btn" data-caller-toggle>Caller</button>
+        <button type="button" class="hdr-btn active-toggle" data-edart-toggle id="btnToggleEdart" onclick="toggleEdartFx()">E-Dart FX: AN</button>
+        <button type="button" class="hdr-btn" id="btnCycleStage" style="display:none;" onclick="cycleStageManually()">Ziel wechseln</button>
+        <button type="button" class="hdr-btn" onclick="resetBoard()">Board Reset</button>
+        <button type="button" class="hdr-btn" onclick="finishSessionNow()">Auswerten</button>
+        <button type="button" class="hdr-btn" onclick="location.reload()">Neustart</button>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </header>
+
+    <!-- Start-Auswahl -->
+    <section id="startScreen" class="board-card">
+      <div class="setup-grid">
+        <div>
+          <div class="config-block">
+            <div class="section-title">01 / Trainingsmodus</div>
+            <div class="option-grid two-col-select" id="modeSelector">
+              <button type="button" class="seg-btn selected" data-mode="tight3" data-tooltip="Enge 3-Dart-Gruppierung auf ein festes Ziel – Fokus auf Streukreis.">Tight-3</button>
+              <button type="button" class="seg-btn" data-mode="anchor" data-tooltip="Dart 1 setzt den Anker; Dart 2 und 3 sollen möglichst eng daran liegen.">Anchor-Lock</button>
+              <button type="button" class="seg-btn" data-mode="drift" data-tooltip="Prüft Richtungs- und Höhen-Drift über mehrere Aufnahmen hinweg.">Drift-Check</button>
+              <button type="button" class="seg-btn" data-mode="duel" data-tooltip="Duell-Wertung gegen feste Radius-Grenzen (Grün/Gelb/Rot).">Cluster-Duel</button>
+              <button type="button" class="seg-btn" data-mode="ring_switch" data-tooltip="Wechselt nach jeder Aufnahme automatisch zum nächsten Ziel der Kette.">Ring-Wechsel</button>
+            </div>
+          </div>
+
+          <div class="config-block">
+            <div class="section-title">02 / Ziel-Preset</div>
+            <div class="option-grid four-col" id="targetSelector">
+              <button type="button" class="seg-btn" data-target="d20-d10-d5">D20 D10 D5</button>
+              <button type="button" class="seg-btn" data-target="d16-d8-d4">D16 D8 D4</button>
+              <button type="button" class="seg-btn selected" data-target="t20">T20</button>
+              <button type="button" class="seg-btn" data-target="t19">T19</button>
+              <button type="button" class="seg-btn" data-target="d16">D16</button>
+            </div>
+            <div class="setup-hint" id="setupHint">Tight-3 nutzt Einzelziele (T20, T19, D16); Doppel-Ketten sind ausgegraut.</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">03 / Umfang (Aufnahmen à 3 Darts)</div>
+          <div class="option-grid limit-grid" id="turnsSelector">
+            <button type="button" class="seg-btn limit-btn" data-turns="6">
+              <span class="limit-darts">6 Aufnahmen</span>
+              <span class="limit-avg">18 DARTS</span>
+            </button>
+            <button type="button" class="seg-btn limit-btn selected" data-turns="9">
+              <span class="limit-darts">9 Aufnahmen</span>
+              <span class="limit-avg">27 DARTS</span>
+            </button>
+            <button type="button" class="seg-btn limit-btn" data-turns="12">
+              <span class="limit-darts">12 Aufnahmen</span>
+              <span class="limit-avg">36 DARTS</span>
+            </button>
+            <button type="button" class="seg-btn limit-btn" data-turns="18">
+              <span class="limit-darts">18 Aufnahmen</span>
+              <span class="limit-avg">54 DARTS</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="setup-footer">
+        <button type="button" class="start-btn" onclick="startGroupingFromUI()"><span>Session starten</span></button>
+      </div>
+    </section>
+
+    <!-- Aktives Spiel -->
+    <section id="gameInterface" style="display:none;">
+      <div class="stage-grid">
+        <div class="board-card" id="mainGroupingCard">
+          <div class="score-hero">
+            <div class="split-tag-bar">
+              <div class="split-tag-leg" id="targetLabel">D20</div>
+              <div class="split-tag-info" id="stagePills"></div>
+              <div class="split-tag-mode" id="lastRatingPill">BEREIT</div>
+            </div>
+
+            <div class="score-hero-body">
+              <div class="cloud-viz-wrap" id="cloudVizWrap">
+                <div id="cloudBoardMount"></div>
+              </div>
+
+              <div class="hw-stack">
+                <div class="hw-module">
+                  <span class="hw-module-label">Cluster-Durchmesser</span>
+                  <div class="darts-left-box" id="clusterRadiusVal">-</div>
+                </div>
+                <div class="hw-module">
+                  <span class="hw-module-label">Treffer / Nachbar</span>
+                  <div class="darts-left-box" id="hitsVal">0 / 0</div>
+                </div>
+                <div class="checkout-pill" id="flyerRateVal">0%</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body-pad">
+            <div class="section-title">Aktuelle Aufnahme (zum Korrigieren anklicken)</div>
+            <div class="throws-row">
+              <div class="throw-slot" id="throwBox0" onclick="openGroupingCorrection(0)">
+                <div class="stat-label">Pfeil 1</div>
+                <div id="throw0" class="throw-val">-</div>
+              </div>
+              <div class="throw-slot" id="throwBox1" onclick="openGroupingCorrection(1)">
+                <div class="stat-label">Pfeil 2</div>
+                <div id="throw1" class="throw-val">-</div>
+              </div>
+              <div class="throw-slot" id="throwBox2" onclick="openGroupingCorrection(2)">
+                <div class="stat-label">Pfeil 3</div>
+                <div id="throw2" class="throw-val">-</div>
+              </div>
+            </div>
+
+            <div class="action-strip">
+              <button type="button" class="hdr-btn" onclick="undoLastDart()">Undo letzter Dart</button>
+              <button type="button" class="hdr-btn" onclick="cycleStageManually()">Nächstes Ziel</button>
+            </div>
+
+            <div class="hud-row">
+              <div class="stat-box">
+                <div class="stat-label">Richtungs-Zug</div>
+                <div class="stat-num" id="biasText" style="font-size:20px;">-</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Zentrum-Versatz</div>
+                <div class="stat-num" id="offsetText" style="font-size:20px;">-</div>
+              </div>
+            </div>
+
+            <div class="status-banner" id="gameStatusInfo">Bereit für die erste Aufnahme.</div>
+          </div>
+        </div>
+
+        <aside class="board-card side-panel">
+          <div class="section-title">Session-Bilanz</div>
+          <div class="hud-row two-col">
+            <div class="stat-box">
+              <div class="stat-label">Median-Durchmesser</div>
+              <div class="stat-num streak-val" id="medianRadiusVal">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label" id="kpi2Label">Exakte Treffer</div>
+              <div class="stat-num" id="exactTotalVal">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label" id="kpi3Label">Ampel (G/Y/R)</div>
+              <div class="stat-num" id="ampelVal">0/0/0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Drift</div>
+              <div class="stat-num" id="driftVal">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Ø Ziel-Versatz</div>
+              <div class="stat-num" id="avgOffsetVal">-</div>
+            </div>
+          </div>
+
+          <div class="section-title" style="margin-top:20px;">Aufnahmen</div>
+          <div class="turn-history-list" id="turnHistoryList"></div>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <!-- Korrektur-Modal -->
+  <div class="modal-bg" id="corrModal">
+    <div class="modal-card">
+      <div class="section-title" id="corrTitle">Pfeil korrigieren</div>
+      <div class="modal-actions" id="corrOptions"></div>
+      <button type="button" class="hdr-btn" onclick="closeCorrModal()">Schließen</button>
+    </div>
+  </div>
+
+  <!-- Auswertungs-Modal -->
+  <div class="modal-bg" id="summaryModal">
+    <div class="modal-card">
+      <div class="section-title" style="color: var(--signal-green);">SESSION AUSWERTUNG</div>
+      <h2 id="summaryTitle" style="font-family:'Barlow Condensed',sans-serif; font-size:32px; letter-spacing:1px; margin-bottom:10px;"></h2>
+      <p id="summaryText" style="color:var(--text-secondary); font-size:15px;"></p>
+      <div style="margin-top:24px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="start-btn" style="font-size:18px; padding:13px 26px; width:auto;" onclick="location.reload()"><span>Neue Session</span></button>
+        <a href="../index.html" class="hdr-btn">Startseite</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../sounds/caller.js"></script>
+  <script src="../sounds/edart.js"></script>
+  <script src="../core/board-svg.js"></script>
+  <script src="../core/grouping-engine.js"></script>
+  <script src="grouping.js"></script>
+  <script>
+    const MODE_ALLOWED_TARGETS = {
+      tight3: ["t20", "t19", "d16"],
+      anchor: ["d20-d10-d5", "d16-d8-d4", "t20", "t19", "d16"],
+      drift: ["t20", "t19", "d16"],
+      duel: ["d20-d10-d5", "d16-d8-d4", "t20", "t19", "d16"],
+      ring_switch: ["d20-d10-d5", "d16-d8-d4"]
+    };
+
+    const MODE_HINTS = {
+      tight3: "Tight-3 nutzt Einzelziele (T20, T19, D16); Doppel-Ketten sind ausgegraut.",
+      anchor: "Anchor-Lock erlaubt Einzelziele und Doppel-Ketten.",
+      drift: "Drift-Check misst Richtungszug auf ein festes Ziel (T20, T19, D16).",
+      duel: "Cluster-Duel vergleicht gegen feste Radius-Grenzen auf allen Presets.",
+      ring_switch: "Ring-Wechsel benötigt eine Ziel-Kette (D20 D10 D5 oder D16 D8 D4)."
+    };
+
+    let chosenMode = "tight3";
+    let chosenTarget = "t20";
+    let chosenTurns = 9;
+    let corrIdx = null;
+
+    function syncSetupPlausibility() {
+      const allowed = MODE_ALLOWED_TARGETS[chosenMode] || ["t20"];
+      const targetButtons = document.querySelectorAll("#targetSelector .seg-btn");
+
+      targetButtons.forEach((btn) => {
+        const key = btn.dataset.target;
+        const ok = allowed.includes(key);
+        btn.disabled = !ok;
+        btn.classList.toggle("is-disabled", !ok);
+      });
+
+      if (!allowed.includes(chosenTarget)) {
+        chosenTarget = allowed[0];
+      }
+
+      targetButtons.forEach((btn) => {
+        btn.classList.toggle("selected", btn.dataset.target === chosenTarget);
+      });
+
+      const hint = document.getElementById("setupHint");
+      if (hint) hint.textContent = MODE_HINTS[chosenMode] || "";
+    }
+
+    document.querySelectorAll("#modeSelector .seg-btn").forEach((btn) => {
+      btn.onclick = () => {
+        chosenMode = btn.dataset.mode;
+        document.querySelectorAll("#modeSelector .seg-btn").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        syncSetupPlausibility();
+      };
+    });
+
+    document.querySelectorAll("#targetSelector .seg-btn").forEach((btn) => {
+      btn.onclick = () => {
+        if (btn.disabled) return;
+        chosenTarget = btn.dataset.target;
+        syncSetupPlausibility();
+      };
+    });
+
+    document.querySelectorAll("#turnsSelector .seg-btn").forEach((btn) => {
+      btn.onclick = () => {
+        chosenTurns = Number(btn.dataset.turns);
+        document.querySelectorAll("#turnsSelector .seg-btn").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+      };
+    });
+
+    syncSetupPlausibility();
+
+    function startGroupingFromUI() {
+      startGroupingSession(chosenMode, chosenTarget, chosenTurns);
+    }
+
+    function openGroupingCorrection(idx) {
+      if (state.phase !== "playing") return;
+      const activeList = state.waitingForTakeout
+        ? (state.turnHistory.at(-1)?.darts || state.completedTurnDarts)
+        : state.currentTurnDarts;
+      if (idx >= activeList.length) return;
+
+      corrIdx = idx;
+      document.getElementById("corrTitle").textContent = `Pfeil ${idx + 1} korrigieren`;
+      const opts = document.getElementById("corrOptions");
+      opts.innerHTML = "";
+
+      const presets = [
+        { text: "T20", segmentName: "T20", segmentNumber: 20, multiplier: 3 },
+        { text: "S20", segmentName: "S20", segmentNumber: 20, multiplier: 1 },
+        { text: "D20", segmentName: "D20", segmentNumber: 20, multiplier: 2 },
+        { text: "D16", segmentName: "D16", segmentNumber: 16, multiplier: 2 },
+        { text: "DBULL", segmentName: "DBULL", segmentNumber: 25, multiplier: 2 },
+        { text: "MISS", segmentName: "MISS", segmentNumber: 0, multiplier: 0, miss: true }
+      ];
+
+      presets.forEach((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-btn" + (p.miss ? " miss" : "");
+        btn.textContent = p.text;
+        btn.onclick = () => {
+          applyGroupingCorrection(corrIdx, p);
+          closeCorrModal();
+        };
+        opts.appendChild(btn);
+      });
+
+      document.getElementById("corrModal").classList.add("open");
+    }
+
+    function closeCorrModal() {
+      corrIdx = null;
+      document.getElementById("corrModal").classList.remove("open");
+    }
+
+    function showSummaryModal(summary) {
+      const med = summary.medianRadius != null ? `${Math.round(summary.medianRadius * 170 * 2)} mm` : "-";
+      document.getElementById("summaryTitle").textContent = `Median-Durchmesser: ${med}`;
+      document.getElementById("summaryText").textContent =
+        `Exakte Treffer: ${summary.totalExact} · Ampel (G/Y/R): ${summary.greenCount}/${summary.goldCount}/${summary.redCount}`;
+      document.getElementById("summaryModal").classList.add("open");
+    }
+  </script>
+</body>
+</html>
